@@ -649,26 +649,161 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                         </div>
 
                         <!-- Theme -->
+                        <?php
+                        // Theme values with defaults
+                        $simco_theme = isset($domain_settings['theme']) && is_array($domain_settings['theme']) ? $domain_settings['theme'] : array();
+                        $simco_theme_primary    = isset($simco_theme['primary']) ? $simco_theme['primary'] : '#F7D070';
+                        $simco_theme_text       = isset($simco_theme['text']) ? $simco_theme['text'] : '#222222';
+                        $simco_theme_border     = isset($simco_theme['border']) ? $simco_theme['border'] : '#E1E1E1';
+                        $simco_theme_bg         = isset($simco_theme['background']) ? $simco_theme['background'] : '#ffffff';
+                        $simco_theme_icon       = isset($simco_theme['iconStroke']) ? $simco_theme['iconStroke'] : '#222222';
+                        $simco_theme_overlay    = isset($simco_theme['overlay']) ? $simco_theme['overlay'] : '#4098D7';
+                        $simco_theme_preset     = isset($simco_theme['themePreset']) ? $simco_theme['themePreset'] : 'default';
+                        $simco_modebox_version  = isset($domain_settings['modeboxVersion']) ? $domain_settings['modeboxVersion'] : 'pill';
+                        $simco_modal_position   = isset($domain_settings['modalPosition']) ? $domain_settings['modalPosition'] : 'bottom-right';
+                        $simco_modal_align      = isset($domain_settings['modalAlign']) ? intval($domain_settings['modalAlign']) : 0;
+
+                        // Determine if pill version
+                        $simco_is_pill = in_array($simco_modebox_version, array('pill', '6', 'v2'), true);
+
+                        // Normalize version for hidden input
+                        $simco_version_value = $simco_is_pill ? '6' : 'v1';
+
+                        // Position map for backward compat
+                        if (empty($domain_settings['modalPosition']) && isset($domain_settings['modalAlign'])) {
+                            $simco_align_map = array(0 => 'bottom-right', 1 => 'bottom-center', 2 => 'bottom-left', 3 => 'side-right', 4 => 'side-left');
+                            $simco_modal_position = isset($simco_align_map[$simco_modal_align]) ? $simco_align_map[$simco_modal_align] : 'bottom-right';
+                        }
+
+                        // All presets
+                        $simco_presets = array(
+                            'default'  => array('color' => '#F7D070', 'name' => 'Default'),
+                            'sky'      => array('color' => '#62B0E8', 'name' => 'Sky'),
+                            'grass'    => array('color' => '#7BC47F', 'name' => 'Grass'),
+                            'dark'     => array('color' => '#F7D070', 'name' => 'Dark'),
+                            'sunset'   => array('color' => '#f97316', 'name' => 'Sunset'),
+                            'ocean'    => array('color' => '#06b6d4', 'name' => 'Ocean'),
+                            'midnight' => array('color' => '#8b5cf6', 'name' => 'Midnight'),
+                            'rose'     => array('color' => '#E66A6A', 'name' => 'Rose'),
+                            'emerald'  => array('color' => '#10b981', 'name' => 'Emerald'),
+                            'lavender' => array('color' => '#a855f7', 'name' => 'Lavender'),
+                        );
+
+                        // Positions
+                        $simco_positions = array(
+                            'bottom-right'  => 'Right',
+                            'bottom-center' => 'Center',
+                            'bottom-left'   => 'Left',
+                        );
+                        $simco_v6_positions = array(
+                            'side-right' => 'Right Edge',
+                            'side-left'  => 'Left Edge',
+                        );
+                        ?>
+
                         <div class="sc-settings-section">
                             <h4><?php esc_html_e('Theme', 'simple-commenter'); ?></h4>
-                            <div class="sc-field-row">
-                                <div class="sc-field">
-                                    <label for="theme-primary"><?php esc_html_e('Primary Color', 'simple-commenter'); ?></label>
-                                    <input type="color" id="theme-primary" name="theme[primary]"
-                                           value="<?php echo esc_attr(isset($domain_settings['theme']['primary']) ? $domain_settings['theme']['primary'] : '#2563eb'); ?>">
+
+                            <!-- Hidden inputs -->
+                            <input type="hidden" name="modeboxVersion" value="<?php echo esc_attr($simco_version_value); ?>">
+                            <input type="hidden" name="modalPosition" value="<?php echo esc_attr($simco_modal_position); ?>">
+                            <input type="hidden" name="modalAlign" value="<?php echo esc_attr($simco_modal_align); ?>">
+                            <input type="hidden" name="theme[themePreset]" value="<?php echo esc_attr($simco_theme_preset); ?>">
+
+                            <!-- Modebox Version -->
+                            <div class="sc-field">
+                                <label><?php esc_html_e('Modebox Design', 'simple-commenter'); ?></label>
+                                <div class="sc-version-toggle">
+                                    <button type="button" class="sc-version-option<?php echo !$simco_is_pill ? ' active' : ''; ?>" data-version="v1">
+                                        <?php esc_html_e('Classic', 'simple-commenter'); ?>
+                                    </button>
+                                    <button type="button" class="sc-version-option<?php echo $simco_is_pill ? ' active' : ''; ?>" data-version="6">
+                                        <?php esc_html_e('Pill Toggle', 'simple-commenter'); ?>
+                                    </button>
                                 </div>
-                                <div class="sc-field">
-                                    <label for="theme-overlay"><?php esc_html_e('Overlay Color', 'simple-commenter'); ?></label>
-                                    <input type="color" id="theme-overlay" name="theme[overlay]"
-                                           value="<?php echo esc_attr(isset($domain_settings['theme']['overlay']) ? $domain_settings['theme']['overlay'] : '#f9fafb'); ?>">
+                            </div>
+
+                            <!-- Theme Presets -->
+                            <div class="sc-field">
+                                <label><?php esc_html_e('Theme Preset', 'simple-commenter'); ?></label>
+                                <div class="sc-theme-presets">
+                                    <?php foreach ($simco_presets as $simco_pid => $simco_pdata):
+                                        $simco_hidden_class = '';
+                                        if (!$simco_is_pill && in_array($simco_pid, array('dark', 'midnight'), true)) {
+                                            $simco_hidden_class = ' sc-v6-only-preset';
+                                        }
+                                    ?>
+                                        <button type="button"
+                                                class="sc-theme-preset<?php echo $simco_theme_preset === $simco_pid ? ' active' : ''; ?><?php echo esc_attr($simco_hidden_class); ?>"
+                                                data-preset="<?php echo esc_attr($simco_pid); ?>"
+                                                <?php if (!$simco_is_pill && in_array($simco_pid, array('dark', 'midnight'), true)) echo 'style="display:none;"'; ?>>
+                                            <span class="sc-preset-dot" style="background-color: <?php echo esc_attr($simco_pdata['color']); ?>;"></span>
+                                            <?php echo esc_html($simco_pdata['name']); ?>
+                                        </button>
+                                    <?php endforeach; ?>
                                 </div>
-                                <div class="sc-field">
-                                    <label for="modal-align"><?php esc_html_e('Widget Position', 'simple-commenter'); ?></label>
-                                    <select id="modal-align" name="modalAlign">
-                                        <option value="0" <?php selected(isset($domain_settings['modalAlign']) ? $domain_settings['modalAlign'] : 0, 0); ?>><?php esc_html_e('Right', 'simple-commenter'); ?></option>
-                                        <option value="1" <?php selected(isset($domain_settings['modalAlign']) ? $domain_settings['modalAlign'] : 0, 1); ?>><?php esc_html_e('Center', 'simple-commenter'); ?></option>
-                                        <option value="2" <?php selected(isset($domain_settings['modalAlign']) ? $domain_settings['modalAlign'] : 0, 2); ?>><?php esc_html_e('Left', 'simple-commenter'); ?></option>
-                                    </select>
+                            </div>
+
+                            <!-- Color Tokens -->
+                            <div class="sc-field">
+                                <label id="sc-color-label"><?php echo $simco_is_pill ? esc_html__('Color Tokens', 'simple-commenter') : esc_html__('Colors', 'simple-commenter'); ?></label>
+                                <div class="sc-color-tokens">
+                                    <!-- Primary: always shown, label changes per version -->
+                                    <div class="sc-color-token">
+                                        <span class="sc-v6-only" <?php if (!$simco_is_pill) echo 'style="display:none;"'; ?>><?php esc_html_e('Primary', 'simple-commenter'); ?></span>
+                                        <span class="sc-v1-only" <?php if ($simco_is_pill) echo 'style="display:none;"'; ?>><?php esc_html_e('Active', 'simple-commenter'); ?></span>
+                                        <input type="color" name="theme[primary]" class="sc-theme-color-input"
+                                               value="<?php echo esc_attr($simco_theme_primary); ?>">
+                                    </div>
+                                    <!-- V6-only color tokens -->
+                                    <div class="sc-color-token sc-v6-only" <?php if (!$simco_is_pill) echo 'style="display:none;"'; ?>>
+                                        <span><?php esc_html_e('Text', 'simple-commenter'); ?></span>
+                                        <input type="color" name="theme[text]" class="sc-theme-color-input"
+                                               value="<?php echo esc_attr($simco_theme_text); ?>">
+                                    </div>
+                                    <div class="sc-color-token sc-v6-only" <?php if (!$simco_is_pill) echo 'style="display:none;"'; ?>>
+                                        <span><?php esc_html_e('Border', 'simple-commenter'); ?></span>
+                                        <input type="color" name="theme[border]" class="sc-theme-color-input"
+                                               value="<?php echo esc_attr($simco_theme_border); ?>">
+                                    </div>
+                                    <div class="sc-color-token sc-v6-only" <?php if (!$simco_is_pill) echo 'style="display:none;"'; ?>>
+                                        <span><?php esc_html_e('Background', 'simple-commenter'); ?></span>
+                                        <input type="color" name="theme[background]" class="sc-theme-color-input"
+                                               value="<?php echo esc_attr($simco_theme_bg); ?>">
+                                    </div>
+                                    <div class="sc-color-token sc-v6-only" <?php if (!$simco_is_pill) echo 'style="display:none;"'; ?>>
+                                        <span><?php esc_html_e('Icon Stroke', 'simple-commenter'); ?></span>
+                                        <input type="color" name="theme[iconStroke]" class="sc-theme-color-input"
+                                               value="<?php echo esc_attr($simco_theme_icon); ?>">
+                                    </div>
+                                    <!-- V1-only: overlay -->
+                                    <div class="sc-color-token sc-v1-only" <?php if ($simco_is_pill) echo 'style="display:none;"'; ?>>
+                                        <span><?php esc_html_e('Overlay', 'simple-commenter'); ?></span>
+                                        <input type="color" name="theme[overlay]" class="sc-theme-color-input"
+                                               value="<?php echo esc_attr($simco_theme_overlay); ?>">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Position -->
+                            <div class="sc-field">
+                                <label><?php esc_html_e('Position', 'simple-commenter'); ?></label>
+                                <div class="sc-position-options">
+                                    <?php foreach ($simco_positions as $simco_pos_id => $simco_pos_label): ?>
+                                        <button type="button"
+                                                class="sc-position-option<?php echo $simco_modal_position === $simco_pos_id ? ' active' : ''; ?>"
+                                                data-position="<?php echo esc_attr($simco_pos_id); ?>">
+                                            <?php echo esc_html($simco_pos_label); ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                    <?php foreach ($simco_v6_positions as $simco_pos_id => $simco_pos_label): ?>
+                                        <button type="button"
+                                                class="sc-position-option sc-v6-only<?php echo $simco_modal_position === $simco_pos_id ? ' active' : ''; ?>"
+                                                data-position="<?php echo esc_attr($simco_pos_id); ?>"
+                                                <?php if (!$simco_is_pill) echo 'style="display:none;"'; ?>>
+                                            <?php echo esc_html($simco_pos_label); ?>
+                                        </button>
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
                         </div>

@@ -5,6 +5,33 @@
 (function($) {
     'use strict';
 
+    var THEME_PRESETS = {
+        'default':  { primary: '#F7D070', text: '#222222', border: '#E1E1E1', background: '#ffffff', iconStroke: '#222222', name: 'Default' },
+        sky:        { primary: '#62B0E8', text: '#222222', border: '#E1E1E1', background: '#ffffff', iconStroke: '#222222', name: 'Sky' },
+        grass:      { primary: '#7BC47F', text: '#222222', border: '#E1E1E1', background: '#ffffff', iconStroke: '#222222', name: 'Grass' },
+        dark:       { primary: '#F7D070', text: '#F7F7F7', border: '#3B3B3B', background: '#222222', iconStroke: '#D4C5A0', name: 'Dark' },
+        sunset:     { primary: '#f97316', text: '#1c1917', border: '#d6d3d1', background: '#fafaf9', iconStroke: '#7c2d12', name: 'Sunset' },
+        ocean:      { primary: '#06b6d4', text: '#164e63', border: '#a5f3fc', background: '#ecfeff', iconStroke: '#164e63', name: 'Ocean' },
+        midnight:   { primary: '#8b5cf6', text: '#e9d5ff', border: '#6d28d9', background: '#1e1b4b', iconStroke: '#ede9fe', name: 'Midnight' },
+        rose:       { primary: '#E66A6A', text: '#610404', border: '#FACDCD', background: '#FFEEEE', iconStroke: '#911111', name: 'Rose' },
+        emerald:    { primary: '#10b981', text: '#064e3b', border: '#6ee7b7', background: '#ecfdf5', iconStroke: '#065f46', name: 'Emerald' },
+        lavender:   { primary: '#a855f7', text: '#581c87', border: '#d8b4fe', background: '#faf5ff', iconStroke: '#6b21a8', name: 'Lavender' }
+    };
+
+    var CLASSIC_HIDDEN_PRESETS = ['dark', 'midnight'];
+
+    var POSITION_TO_ALIGN = {
+        'bottom-right': 0,
+        'bottom-center': 1,
+        'bottom-left': 2,
+        'side-right': 3,
+        'side-left': 4
+    };
+
+    function isPillVersion(v) {
+        return v === 'pill' || v === '6' || v === 'v2';
+    }
+
     const SC = {
         /**
          * Initialize
@@ -16,6 +43,7 @@
             this.loadMembers();
             this.loadClients();
             this.initComments(); // Initialize comments if on comments tab
+            this.initThemeUI(); // Initialize theme section interactions
         },
 
         /**
@@ -123,6 +151,18 @@
 
             // Check for Google OAuth callback
             this.checkGoogleCallback();
+
+            // Theme: version toggle
+            $('.sc-version-option').on('click', this.handleVersionToggle.bind(this));
+
+            // Theme: preset selection
+            $(document).on('click', '.sc-theme-preset', this.handlePresetSelect.bind(this));
+
+            // Theme: color input changes mark preset as custom
+            $(document).on('input', '.sc-theme-color-input', this.handleThemeColorChange.bind(this));
+
+            // Theme: position selection
+            $(document).on('click', '.sc-position-option', this.handlePositionSelect.bind(this));
         },
 
         /**
@@ -1259,6 +1299,115 @@
         },
 
         /**
+         * Initialize theme UI state
+         */
+        initThemeUI: function() {
+            var $versionInput = $('[name="modeboxVersion"]');
+            if (!$versionInput.length) return;
+            this.updateThemeVisibility(isPillVersion($versionInput.val()));
+        },
+
+        /**
+         * Handle modebox version toggle
+         */
+        handleVersionToggle: function(e) {
+            var $btn = $(e.currentTarget);
+            var version = $btn.data('version');
+
+            $('.sc-version-option').removeClass('active');
+            $btn.addClass('active');
+            $('[name="modeboxVersion"]').val(version);
+
+            var isV6 = isPillVersion(version);
+            this.updateThemeVisibility(isV6);
+
+            // If switching to classic and a side position is selected, reset to bottom-right
+            if (!isV6) {
+                var currentPos = $('[name="modalPosition"]').val();
+                if (currentPos && currentPos.indexOf('side-') === 0) {
+                    $('[name="modalPosition"]').val('bottom-right');
+                    $('[name="modalAlign"]').val(0);
+                    $('.sc-position-option').removeClass('active');
+                    $('.sc-position-option[data-position="bottom-right"]').addClass('active');
+                }
+            }
+        },
+
+        /**
+         * Update visibility of V6-only elements
+         */
+        updateThemeVisibility: function(isV6) {
+            if (isV6) {
+                $('.sc-v6-only').show();
+                $('.sc-v1-only').hide();
+                $('.sc-theme-preset').show();
+                $('#sc-color-label').text('Color Tokens');
+            } else {
+                $('.sc-v6-only').hide();
+                $('.sc-v1-only').show();
+                CLASSIC_HIDDEN_PRESETS.forEach(function(id) {
+                    $('.sc-theme-preset[data-preset="' + id + '"]').hide();
+                });
+                // If hidden preset was active, deselect
+                var activePreset = $('[name="theme[themePreset]"]').val();
+                if (CLASSIC_HIDDEN_PRESETS.indexOf(activePreset) !== -1) {
+                    $('[name="theme[themePreset]"]').val('custom');
+                    $('.sc-theme-preset').removeClass('active');
+                }
+                $('#sc-color-label').text('Colors');
+            }
+        },
+
+        /**
+         * Handle preset selection
+         */
+        handlePresetSelect: function(e) {
+            var $btn = $(e.currentTarget);
+            var presetId = $btn.data('preset');
+            var preset = THEME_PRESETS[presetId];
+            if (!preset) return;
+
+            // Update all color inputs
+            $('[name="theme[primary]"]').val(preset.primary);
+            $('[name="theme[text]"]').val(preset.text);
+            $('[name="theme[border]"]').val(preset.border);
+            $('[name="theme[background]"]').val(preset.background);
+            $('[name="theme[iconStroke]"]').val(preset.iconStroke);
+
+            // For classic, derive overlay from primary
+            var isV6 = isPillVersion($('[name="modeboxVersion"]').val());
+            if (!isV6) {
+                $('[name="theme[overlay]"]').val(preset.primary);
+            }
+
+            // Update active state
+            $('.sc-theme-preset').removeClass('active');
+            $btn.addClass('active');
+            $('[name="theme[themePreset]"]').val(presetId);
+        },
+
+        /**
+         * Handle color input change - mark preset as custom
+         */
+        handleThemeColorChange: function() {
+            $('[name="theme[themePreset]"]').val('custom');
+            $('.sc-theme-preset').removeClass('active');
+        },
+
+        /**
+         * Handle position selection
+         */
+        handlePositionSelect: function(e) {
+            var $btn = $(e.currentTarget);
+            var position = $btn.data('position');
+
+            $('.sc-position-option').removeClass('active');
+            $btn.addClass('active');
+            $('[name="modalPosition"]').val(position);
+            $('[name="modalAlign"]').val(POSITION_TO_ALIGN[position] || 0);
+        },
+
+        /**
          * Handle save settings
          */
         handleSaveSettings: function(e) {
@@ -1271,15 +1420,31 @@
             $button.prop('disabled', true).text('Saving...');
 
             // Build settings object
+            var modeboxVersion = $form.find('[name="modeboxVersion"]').val() || 'v1';
+            var modalPosition = $form.find('[name="modalPosition"]').val() || 'bottom-right';
+            var isV6 = isPillVersion(modeboxVersion);
+
+            var theme = {
+                primary: $form.find('[name="theme[primary]"]').val(),
+                text: $form.find('[name="theme[text]"]').val() || '#222222',
+                border: $form.find('[name="theme[border]"]').val() || '#E1E1E1',
+                background: $form.find('[name="theme[background]"]').val() || '#ffffff',
+                iconStroke: $form.find('[name="theme[iconStroke]"]').val() || '#222222',
+                themePreset: $form.find('[name="theme[themePreset]"]').val() || 'custom'
+            };
+            // Include overlay for classic
+            if (!isV6) {
+                theme.overlay = $form.find('[name="theme[overlay]"]').val() || '#4098D7';
+            }
+
             const settings = {
                 projectName: $form.find('[name="projectName"]').val(),
                 domain: $form.find('[name="domain"]').val(),
                 active: $form.find('[name="active"]').is(':checked'),
-                theme: {
-                    primary: $form.find('[name="theme[primary]"]').val(),
-                    overlay: $form.find('[name="theme[overlay]"]').val()
-                },
-                modalAlign: parseInt($form.find('[name="modalAlign"]').val(), 10),
+                theme: theme,
+                modeboxVersion: modeboxVersion,
+                modalPosition: modalPosition,
+                modalAlign: parseInt($form.find('[name="modalAlign"]').val(), 10) || 0,
                 emailNotifications: $form.find('[name="emailNotifications"]').is(':checked'),
                 emailFrequency: $form.find('[name="emailFrequency"]').val(),
                 drawing: $form.find('[name="drawing"]').is(':checked'),
