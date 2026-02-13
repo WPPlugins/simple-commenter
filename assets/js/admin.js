@@ -444,7 +444,7 @@
                         // No projects - show "Add Domain" button
                         let html = '<p>No projects found. Create your first project:</p>';
                         html += '<button id="sc-add-domain" type="button" class="button button-primary">';
-                        html += 'Add This Site as New Project';
+                        html += 'Add New Project';
                         html += '</button>';
                         $container.html(html);
                         // Bind add domain button
@@ -454,7 +454,7 @@
                         SC.showError(response.data?.message || 'Failed to load projects');
                         let html = '<p>Could not load existing projects. You can still create a new one:</p>';
                         html += '<button id="sc-add-domain" type="button" class="button button-primary">';
-                        html += 'Add This Site as New Project';
+                        html += 'Add New Project';
                         html += '</button>';
                         $container.html(html);
                         $('#sc-add-domain').on('click', SC.handleAddDomain.bind(SC));
@@ -507,7 +507,7 @@
                 // Add divider and "Add This Site" button
                 html += '<div class="sc-or-divider"><span>or</span></div>';
                 html += '<button id="sc-add-domain" type="button" class="button button-primary" style="margin-bottom: 16px;">';
-                html += 'Add This Site as New Project';
+                html += 'Add New Project';
                 html += '</button>';
 
                 // Show other domains if any
@@ -530,7 +530,7 @@
             } else {
                 // No matching domain - show "Add This Site" first
                 html += '<button id="sc-add-domain" type="button" class="button button-primary" style="margin-bottom: 16px;">';
-                html += 'Add This Site as New Project';
+                html += 'Add New Project';
                 html += '</button>';
 
                 if (domains.length > 0) {
@@ -1147,15 +1147,79 @@
         },
 
         /**
-         * Handle add domain
+         * Handle add domain - show form for domain input
          */
         handleAddDomain: function() {
             const $button = $('#sc-add-domain');
             const $container = $('#sc-domains-list');
-            const originalText = $button.text();
-            const $errorEl = $('#sc-add-domain-error');
 
-            $button.prop('disabled', true).text('Adding...');
+            // Check if form already exists
+            if ($('#sc-add-domain-form').length) {
+                return;
+            }
+
+            // Create inline form for domain input
+            let formHtml = '<div id="sc-add-domain-form" class="sc-add-domain-form" style="margin-top: 12px; padding: 16px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px;">';
+            formHtml += '<p style="margin-top: 0; margin-bottom: 12px;"><strong>Add New Project</strong></p>';
+            formHtml += '<label for="sc-new-domain-url" style="display: block; margin-bottom: 4px; font-weight: 500;">Domain URL</label>';
+            formHtml += '<p class="description" style="margin-bottom: 8px; color: #666;">Enter your site URL. You can include a path for subdirectory projects (e.g., example.com/project1)</p>';
+            formHtml += '<input type="text" id="sc-new-domain-url" value="' + (simcoAdmin.siteUrl || '') + '" placeholder="example.com or example.com/myproject" style="width: 100%; margin-bottom: 12px;" />';
+            formHtml += '<label for="sc-new-project-name" style="display: block; margin-bottom: 4px; font-weight: 500;">Project Name</label>';
+            formHtml += '<input type="text" id="sc-new-project-name" value="' + (simcoAdmin.siteName || 'My WordPress Site') + '" placeholder="Project name" style="width: 100%; margin-bottom: 12px;" />';
+            formHtml += '<div style="display: flex; gap: 8px;">';
+            formHtml += '<button type="button" id="sc-submit-add-domain" class="button button-primary">Create Project</button>';
+            formHtml += '<button type="button" id="sc-cancel-add-domain" class="button">Cancel</button>';
+            formHtml += '</div>';
+            formHtml += '<div id="sc-add-domain-error" class="sc-error" style="display: none; margin-top: 12px; color: #d63638;"></div>';
+            formHtml += '</div>';
+
+            // Insert form after button
+            $button.after(formHtml);
+            $button.hide();
+
+            // Focus domain input
+            $('#sc-new-domain-url').focus().select();
+
+            // Bind submit
+            $('#sc-submit-add-domain').on('click', SC.submitAddDomain.bind(SC));
+
+            // Bind cancel
+            $('#sc-cancel-add-domain').on('click', function() {
+                $('#sc-add-domain-form').remove();
+                $button.show();
+            });
+
+            // Submit on Enter key
+            $('#sc-new-domain-url, #sc-new-project-name').on('keypress', function(e) {
+                if (e.which === 13) {
+                    SC.submitAddDomain();
+                }
+            });
+        },
+
+        /**
+         * Submit add domain form
+         */
+        submitAddDomain: function() {
+            const $form = $('#sc-add-domain-form');
+            const $button = $('#sc-submit-add-domain');
+            const $errorEl = $('#sc-add-domain-error');
+            const $container = $('#sc-domains-list');
+
+            const domainUrl = $('#sc-new-domain-url').val().trim();
+            const projectName = $('#sc-new-project-name').val().trim();
+
+            // Validate
+            if (!domainUrl) {
+                $errorEl.text('Please enter a domain URL.').show();
+                return;
+            }
+            if (!projectName) {
+                $errorEl.text('Please enter a project name.').show();
+                return;
+            }
+
+            $button.prop('disabled', true).text('Creating...');
             $errorEl.hide();
 
             // Show loading overlay
@@ -1170,24 +1234,24 @@
                 data: {
                     action: 'simco_add_domain',
                     nonce: simcoAdmin.nonce,
-                    projectName: simcoAdmin.siteName || 'My WordPress Site',
-                    domain: simcoAdmin.siteUrl
+                    projectName: projectName,
+                    domain: domainUrl
                 },
                 success: function(response) {
                     if (response.success) {
                         // Select the newly created domain
                         SC.selectDomain(response.data.id, response.data.projectId);
                     } else {
-                        // Show error at the top of the page
-                        SC.showError(response.data.message);
-                        $button.prop('disabled', false).text(originalText);
+                        // Show error
+                        $errorEl.text(response.data.message || 'Failed to create project.').show();
+                        $button.prop('disabled', false).text('Create Project');
                         $container.removeClass('sc-loading-overlay');
                         $container.find('.sc-selecting-loader').remove();
                     }
                 },
                 error: function() {
-                    SC.showError('Failed to add project. Please try again.');
-                    $button.prop('disabled', false).text(originalText);
+                    $errorEl.text('Failed to add project. Please try again.').show();
+                    $button.prop('disabled', false).text('Create Project');
                     $container.removeClass('sc-loading-overlay');
                     $container.find('.sc-selecting-loader').remove();
                 }
@@ -1987,7 +2051,11 @@
             html += '</div>';
             html += '<div class="sc-comment-actions">';
             html += '<select class="sc-status-select" data-comment-id="' + comment.id + '">';
-            Object.keys(statusLabels).forEach(function(status) {
+            // Use enabledStatuses from commentsData, fallback to defaults
+            const enabledStatuses = SC.commentsData.enabledStatuses.length > 0
+                ? SC.commentsData.enabledStatuses
+                : ['todo', 'review', 'done'];
+            enabledStatuses.forEach(function(status) {
                 const selected = comment.status === status ? ' selected' : '';
                 html += '<option value="' + status + '"' + selected + '>' + statusLabels[status] + '</option>';
             });
