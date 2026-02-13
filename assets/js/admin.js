@@ -29,7 +29,7 @@
     };
 
     function isPillVersion(v) {
-        return v === 'pill' || v === '6' || v === 'v2';
+        var s = String(v); return s === 'pill' || s === '6' || s === 'v2';
     }
 
     const SC = {

@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -145,6 +145,10 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.3 =
+* Fix: Version toggle now correctly restores Pill theme options after switching
+* Fix: Widget no longer loads inside Bricks page builder editor
 
 = 1.0.2 =
 * Full theme customization: 10 preset themes, custom color tokens, and position options

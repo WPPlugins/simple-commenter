@@ -46,6 +46,12 @@ class Simco_Script_Injector {
             return;
         }
 
+        // Skip page builder editors (they render on the frontend URL)
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check, no data processing
+        if (isset($_GET['bricks']) || isset($_GET['bricksIframe'])) {
+            return;
+        }
+
         // Check if widget should be active
         if (!$this->settings->is_widget_active()) {
             return;
