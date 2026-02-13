@@ -1,0 +1,164 @@
+=== Simple Commenter ===
+Contributors: kaaberma
+Tags: feedback, website feedback, client feedback, visual feedback, annotations
+Requires at least: 5.0
+Tested up to: 6.9
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+The website feedback tool your clients will actually use. Collect visual feedback directly on your site—no training required.
+
+== Description ==
+
+**Simple Commenter is a lightweight, visual feedback tool your clients will actually use without a single complaint.**
+
+It masterfully balances powerful features for developers and agencies with a user experience so simple that it's virtually foolproof for clients.
+
+Say goodbye to messy emails, confusing screenshots, and endless back-and-forth. With Simple Commenter, clients leave feedback directly on your website—exactly where changes are needed.
+
+= Why Agencies & Freelancers Choose Simple Commenter =
+
+* **Clients don't need to sign up** – No registration barriers, no forgotten passwords
+* **Real-time contextual comments** – Feedback appears exactly where edits are needed
+* **Direct file uploads** – Clients can suggest image replacements and design changes
+* **Lightning fast** – Asynchronous loading won't slow down your site
+* **Works on any page** – Including staging sites, password-protected pages, and localhost
+
+= What Makes Us Different =
+
+Unlike complex enterprise tools, Simple Commenter is built for the reality of client work:
+
+* **No client training needed** – If they can click, they can use it
+* **No browser extensions** – Works instantly in any browser
+* **No account required for clients** – Removes the biggest friction point
+* **Manage from WordPress** – View and reply to feedback without leaving your admin
+
+= Key Features =
+
+* **Visual Annotations** – Clients click on any element to leave feedback
+* **Screenshot Capture** – Automatic screenshots with every comment
+* **Drawing Tools** – Circle issues, draw arrows, highlight problems
+* **File Uploads** – Attach images, PDFs, and documents
+* **Email Notifications** – Get notified instantly when clients comment
+* **Reply to Comments** – Respond directly from WordPress admin
+* **Status Management** – Track feedback as To Do, In Progress, or Done
+* **Team Collaboration** – Add team members to manage feedback together
+* **Priority Levels** – Mark urgent feedback for quick action
+* **Integrations** – Connect to Trello, Slack, and more via webhooks
+
+= Trusted by 600+ Web Professionals =
+
+Rated 5.0 on Product Hunt & AppSumo
+
+> "Life changed in under 5 minutes. Most of my clients are not super techy so I really appreciate the simplicity." – @Dsouldiva
+
+> "My clients LOVED using Simple Commenter. Way better than Markup in past projects." – @Katelyn
+
+> "I won't start a project without it. I look even more professional to my clients because of this." – @Jim Langman
+
+= How It Works =
+
+1. Install and activate the plugin
+2. Connect your Simple Commenter account (free trial, no credit card)
+3. Select your project—the widget automatically appears
+4. Share your site URL—clients start leaving feedback immediately
+
+= Perfect For =
+
+* Web design agencies collecting client revisions
+* Freelancers managing multiple client projects
+* Development teams doing internal QA
+* Anyone tired of "Can you see the thing on the left side?" emails
+
+== Installation ==
+
+1. Upload the plugin files to `/wp-content/plugins/simple-commenter/` or install through the WordPress plugins screen
+2. Activate the plugin through the 'Plugins' screen in WordPress
+3. Go to the 'Commenter' menu in your admin sidebar
+4. Connect your account or create a free one
+5. Select your project—done!
+
+== Frequently Asked Questions ==
+
+= Do my clients need to create an account? =
+
+No! This is one of our key advantages. Clients can leave feedback immediately without signing up, logging in, or installing anything.
+
+= Will this slow down my website? =
+
+Not at all. The widget script loads asynchronously with the `defer` attribute, meaning it never blocks your page from loading.
+
+= Does it work on staging and development sites? =
+
+Yes! Simple Commenter works on any URL including localhost, staging environments, and password-protected pages.
+
+= Can I control who sees the feedback widget? =
+
+Absolutely. You can show it to everyone, only logged-in users, or specific WordPress roles (like Editors and Administrators only).
+
+= How is this different from Marker.io or Feedbucket? =
+
+Simple Commenter focuses on simplicity that clients actually appreciate:
+
+* No mandatory client registration
+* Lightweight script that won't slow your site
+* Manage everything from WordPress admin
+* Affordable pricing with lifetime deal options
+
+= Is there a free trial? =
+
+Yes! Start with a 14-day free trial. No credit card required.
+
+= Where is feedback stored? =
+
+Feedback is stored securely on Simple Commenter's EU-based servers. You can access it from WordPress admin or the web dashboard.
+
+== External Services ==
+
+This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to provide visual feedback functionality. All comment data is processed and stored on SimpleCommenter servers.
+
+**Data transmitted:**
+
+* User email and display name (for authentication and comment attribution)
+* Comment content, screenshots, and file attachments
+* Page URLs where feedback is submitted
+* WordPress site URL (for project identification)
+
+**Service requirements:**
+
+* A SimpleCommenter account is required (free 14-day trial available)
+* After the trial period, a paid subscription to the SimpleCommenter service is required for the feedback widget to function
+
+**Legal:**
+
+* Terms of Service: https://www.simplecommenter.com/terms-conditions
+* Privacy Policy: https://www.simplecommenter.com/privacy
+
+== Screenshots ==
+
+1. Feedback widget on a live website
+2. WordPress admin - Comments management
+3. Reply to feedback directly from WordPress
+4. Project settings and customization
+5. Team and client management
+
+== Changelog ==
+
+= 1.0.0 =
+* Initial release
+* Account connection via email code or Google
+* Automatic script injection
+* Comments management in WordPress admin
+* Reply to comments with file attachments
+* Team member and client sync
+* Theme customization
+* Email notification settings
+* Role-based widget visibility
+* Integration with Trello, Slack, webhooks
+
+== Upgrade Notice ==
+
+= 1.0.0 =
+Initial release of Simple Commenter for WordPress. Start collecting client feedback today!
