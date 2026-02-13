@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -146,6 +146,11 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 
 == Changelog ==
 
+= 1.0.5 =
+* Fix: Settings with camelCase keys (e.g. conditionalLoading, tokenAccess) were silently lowercased by sanitize_key(), causing them to be ignored by the API
+* New: WordPress plugin now periodically syncs domain settings from the web dashboard (every 15 minutes)
+* New: Admin page automatically detects and reloads when settings change on the dashboard
+
 = 1.0.4 =
 * Added public key embed support (`?id=sc_...`) with legacy fallback to `?domain=...`
 * External API domain resolution now supports projectId, publicKey, _id, and legacy domain
@@ -173,6 +178,9 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 * Integration with Trello, Slack, webhooks
 
 == Upgrade Notice ==
+
+= 1.0.5 =
+Fixes settings sync between WordPress and the web dashboard. Conditional loading and access settings now work correctly.
 
 = 1.0.4 =
 Adds public key (`sc_`) embed compatibility for WordPress and external API integrations.

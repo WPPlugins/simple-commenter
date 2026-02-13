@@ -52,6 +52,9 @@ class Simco_Script_Injector {
             return;
         }
 
+        // Periodically sync settings from API to stay in sync with dashboard changes
+        $this->maybe_sync_settings();
+
         // Check if widget should be active
         if (!$this->settings->is_widget_active()) {
             return;
@@ -367,5 +370,40 @@ class Simco_Script_Injector {
 
         // Conditional loading enabled but param not present - skip loading
         return true;
+    }
+
+    /**
+     * Periodically sync domain settings from the API
+     *
+     * Ensures frontend behavior stays in sync when settings are changed
+     * on the SimpleCommenter web dashboard.
+     */
+    private function maybe_sync_settings() {
+        if (!$this->api) {
+            return;
+        }
+
+        $domain_id = $this->settings->get_domain_id();
+        if (empty($domain_id)) {
+            return;
+        }
+
+        // Check if we've synced recently (every 15 minutes)
+        $transient_key = 'simco_settings_synced';
+        if (get_transient($transient_key)) {
+            return;
+        }
+
+        // Set transient first to prevent concurrent refreshes
+        set_transient($transient_key, true, 15 * MINUTE_IN_SECONDS);
+
+        $fresh_settings = $this->api->get_domain_settings($domain_id);
+        if (!isset($fresh_settings['error'])) {
+            $this->settings->save_domain(
+                $domain_id,
+                $this->settings->get_project_id(),
+                $fresh_settings
+            );
+        }
     }
 }

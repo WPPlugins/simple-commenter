@@ -476,7 +476,7 @@ class Simco_Admin {
     }
 
     /**
-     * AJAX: Refresh account info
+     * AJAX: Refresh account info and domain settings
      */
     public function ajax_refresh_account() {
         $this->verify_ajax();
@@ -489,7 +489,29 @@ class Simco_Admin {
 
         update_option('simco_account_info', $result);
 
-        wp_send_json_success($result);
+        // Also refresh domain settings from API to stay in sync with dashboard changes
+        $settings_changed = false;
+        $domain_id = $this->settings->get_domain_id();
+        if (!empty($domain_id)) {
+            $fresh_settings = $this->api->get_domain_settings($domain_id);
+            if (!isset($fresh_settings['error'])) {
+                $old_settings = $this->settings->get_domain_settings();
+                // phpcs:ignore WordPress.PHP.StrictComparisons.LooseComparison -- Intentional loose comparison for settings arrays
+                if ($old_settings != $fresh_settings) {
+                    $this->settings->save_domain(
+                        $domain_id,
+                        $this->settings->get_project_id(),
+                        $fresh_settings
+                    );
+                    $settings_changed = true;
+                }
+            }
+        }
+
+        $response = $result;
+        $response['settingsChanged'] = $settings_changed;
+
+        wp_send_json_success($response);
     }
 
     /**

@@ -47,7 +47,7 @@
         },
 
         /**
-         * Refresh account info (also upgrades token permissions)
+         * Refresh account info and domain settings (also upgrades token permissions)
          */
         refreshAccount: function() {
             // Only refresh if connected (check if settings section exists)
@@ -61,6 +61,12 @@
                 data: {
                     action: 'simco_refresh_account',
                     nonce: simcoAdmin.nonce
+                },
+                success: function(response) {
+                    // Reload page if domain settings changed on the web dashboard
+                    if (response.success && response.data && response.data.settingsChanged) {
+                        location.reload();
+                    }
                 }
             });
         },
