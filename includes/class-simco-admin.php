@@ -329,6 +329,7 @@ class Simco_Admin {
             $this->settings->save_domain($domain['id'], $domain['projectId'], array(
                 'projectName' => $domain['projectName'],
                 'domain' => $domain['domain'],
+                'publicKey' => isset($domain['publicKey']) ? $domain['publicKey'] : '',
                 'active' => true,
             ));
         }
@@ -576,6 +577,7 @@ class Simco_Admin {
             $this->settings->save_domain($domain['id'], $domain['projectId'], array(
                 'projectName' => isset($domain['projectName']) ? $domain['projectName'] : '',
                 'domain' => isset($domain['domain']) ? $domain['domain'] : '',
+                'publicKey' => isset($domain['publicKey']) ? $domain['publicKey'] : '',
                 'active' => true,
             ));
         }
@@ -879,6 +881,7 @@ class Simco_Admin {
             $this->settings->save_domain($domain['id'], $domain['projectId'], array(
                 'projectName' => $domain['projectName'],
                 'domain' => $domain['domain'],
+                'publicKey' => isset($domain['publicKey']) ? $domain['publicKey'] : '',
                 'active' => true,
             ));
         }
@@ -1296,6 +1299,7 @@ class Simco_Admin {
             'projectId' => isset($domain['projectId']) ? sanitize_text_field($domain['projectId']) : '',
             'projectName' => isset($domain['projectName']) ? sanitize_text_field($domain['projectName']) : '',
             'domain' => isset($domain['domain']) ? sanitize_text_field($domain['domain']) : '',
+            'publicKey' => isset($domain['publicKey']) ? sanitize_text_field($domain['publicKey']) : '',
             'active' => isset($domain['active']) ? (bool) $domain['active'] : true,
         );
     }

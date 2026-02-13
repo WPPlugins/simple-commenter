@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -146,6 +146,11 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 
 == Changelog ==
 
+= 1.0.4 =
+* Added public key embed support (`?id=sc_...`) with legacy fallback to `?domain=...`
+* External API domain resolution now supports projectId, publicKey, _id, and legacy domain
+* WordPress plugin now prefers public key identifiers when available
+
 = 1.0.3 =
 * Fix: Version toggle now correctly restores Pill theme options after switching
 * Fix: Widget no longer loads inside Bricks page builder editor
@@ -168,6 +173,9 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 * Integration with Trello, Slack, webhooks
 
 == Upgrade Notice ==
+
+= 1.0.4 =
+Adds public key (`sc_`) embed compatibility for WordPress and external API integrations.
 
 = 1.0.0 =
 Initial release of Simple Commenter for WordPress. Start collecting client feedback today!

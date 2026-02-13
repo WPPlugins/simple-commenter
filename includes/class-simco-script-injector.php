@@ -115,16 +115,17 @@ class Simco_Script_Injector {
      * Enqueue the widget script and add inline scripts
      */
     public function enqueue_widget_script() {
-        // Use domain hostname for the script URL (the actual domain, not projectId)
-        $domain = $this->settings->get_domain_hostname();
+        // Prefer public key embed identifier, fallback to legacy domain identifier.
+        $identifier = $this->settings->get_script_identifier();
+        $identifier_param = $this->settings->get_script_identifier_param();
 
-        if (empty($domain)) {
+        if (empty($identifier)) {
             return;
         }
 
         // Build script URL
         $script_url = 'https://www.simplecommenter.com/js/comments.min.js';
-        $script_url = add_query_arg('domain', $domain, $script_url);
+        $script_url = add_query_arg($identifier_param, $identifier, $script_url);
 
         // Check WordPress version for script loading strategy support (6.3+)
         global $wp_version;
@@ -329,15 +330,17 @@ class Simco_Script_Injector {
      * @return string Script tag HTML
      */
     public function get_script_tag() {
-        $domain = $this->settings->get_domain_hostname();
+        $identifier = $this->settings->get_script_identifier();
+        $identifier_param = $this->settings->get_script_identifier_param();
 
-        if (empty($domain)) {
+        if (empty($identifier)) {
             return '';
         }
 
         return sprintf(
-            '<script src="https://www.simplecommenter.com/js/comments.min.js?domain=%s" defer></script>', // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Returns HTML string for display purposes, not actual script injection
-            esc_attr( $domain )
+            '<script src="https://www.simplecommenter.com/js/comments.min.js?%1$s=%2$s" defer></script>', // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Returns HTML string for display purposes, not actual script injection
+            esc_attr( $identifier_param ),
+            esc_attr( $identifier )
         );
     }
 

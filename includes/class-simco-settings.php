@@ -54,6 +54,42 @@ class Simco_Settings {
     }
 
     /**
+     * Get embed script identifier value
+     * Prefers public key, falls back to domain, then projectId.
+     *
+     * @return string
+     */
+    public function get_script_identifier() {
+        $settings = $this->get_domain_settings();
+
+        if (!empty($settings['publicKey'])) {
+            return $settings['publicKey'];
+        }
+
+        if (!empty($settings['domain'])) {
+            return $settings['domain'];
+        }
+
+        return $this->get_project_id();
+    }
+
+    /**
+     * Get embed script identifier query parameter name
+     * Uses "id" for public key embeds and "domain" for legacy embeds.
+     *
+     * @return string
+     */
+    public function get_script_identifier_param() {
+        $settings = $this->get_domain_settings();
+
+        if (!empty($settings['publicKey'])) {
+            return 'id';
+        }
+
+        return 'domain';
+    }
+
+    /**
      * Get domain ID
      *
      * @return string
