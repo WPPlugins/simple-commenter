@@ -2221,6 +2221,11 @@
             }
             html += '</div>';
             html += '<div class="sc-comment-actions">';
+            if (comment.slug) {
+                const baseUrl = (simcoAdmin.siteUrl || '').replace(/\/$/, '');
+                const viewUrl = baseUrl + comment.slug + '#simple-comment=' + comment.id;
+                html += '<a href="' + viewUrl + '" target="_blank" class="sc-view-btn" title="View on page">View</a>';
+            }
             html += '<select class="sc-status-select" data-comment-id="' + comment.id + '">';
             // Use enabledStatuses from commentsData, fallback to defaults
             const enabledStatuses = SC.commentsData.enabledStatuses.length > 0
