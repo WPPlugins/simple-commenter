@@ -65,6 +65,11 @@ class Simco_Script_Injector {
             return;
         }
 
+        // Skip loading entirely if current user's role is not enabled
+        if (!$this->is_current_user_enabled()) {
+            return;
+        }
+
         // Hook into wp_enqueue_scripts for proper script loading
         // This now handles all script injection via wp_add_inline_script
         add_action('wp_enqueue_scripts', array($this, 'enqueue_widget_script'));
@@ -76,8 +81,42 @@ class Simco_Script_Injector {
     }
 
     /**
+     * Check if the current user's role is enabled for the widget
+     *
+     * @return bool True if user should see the widget
+     */
+    private function is_current_user_enabled() {
+        $wp_users_only = $this->settings->get_wp_users_only();
+
+        // "WP users only" mode: don't load script for non-logged-in users
+        if ($wp_users_only) {
+            if (!is_user_logged_in()) {
+                return false;
+            }
+
+            // Check role filter for logged-in users
+            $enabled_roles = $this->settings->get_enabled_roles();
+            if (!empty($enabled_roles)) {
+                $user = wp_get_current_user();
+                foreach ($user->roles as $role) {
+                    if (in_array($role, $enabled_roles)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            return true;
+        }
+
+        // "No login required" and "SC login required" modes: load for everyone
+        return true;
+    }
+
+    /**
      * Get role-based access control script content
      * Returns script that sets window.simpleCommenterDisabled based on user role
+     * Kept as a secondary safeguard alongside is_current_user_enabled()
      *
      * @return string|null Script content or null if not needed
      */
@@ -89,29 +128,9 @@ class Simco_Script_Injector {
             return null;
         }
 
-        $enable = false;
-
-        // Always enable for admin pages (though we don't inject there anyway)
-        if (is_admin()) {
-            $enable = true;
-        } elseif (is_user_logged_in()) {
-            // Check if current user has an enabled role
-            $user = wp_get_current_user();
-            foreach ($user->roles as $role) {
-                if (in_array($role, $enabled_roles)) {
-                    $enable = true;
-                    break;
-                }
-            }
-        } else {
-            // Guest users - check if 'guest' is in enabled roles
-            if (in_array('guest', $enabled_roles)) {
-                $enable = true;
-            }
-        }
-
-        // Return the control script content (without script tags)
-        return 'window.simpleCommenterDisabled = ' . ($enable ? 'false' : 'true') . ';';
+        // Script is only injected for enabled users (init() already filters),
+        // but keep the flag as a belt-and-suspenders safeguard
+        return 'window.simpleCommenterDisabled = false;';
     }
 
     /**

@@ -50,6 +50,7 @@ class Simco_Admin {
         add_action('wp_ajax_simco_refresh_account', array($this, 'ajax_refresh_account'));
         add_action('wp_ajax_simco_get_login_link', array($this, 'ajax_get_login_link'));
         add_action('wp_ajax_simco_save_google_auth', array($this, 'ajax_save_google_auth'));
+        add_action('wp_ajax_simco_save_access_mode', array($this, 'ajax_save_access_mode'));
         add_action('wp_ajax_simco_save_roles', array($this, 'ajax_save_roles'));
         add_action('wp_ajax_simco_get_members', array($this, 'ajax_get_members'));
         add_action('wp_ajax_simco_add_member', array($this, 'ajax_add_member'));
@@ -169,6 +170,8 @@ class Simco_Admin {
         // Get WordPress users for matching with SC members/clients
         $wp_users = $this->get_wordpress_users();
 
+        $account_info = $this->settings->get_account_info();
+
         wp_localize_script('simco-admin', 'simcoAdmin', array(
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('simco_admin_nonce'),
@@ -178,6 +181,7 @@ class Simco_Admin {
             'googleAuthUrl' => $this->api->get_google_auth_url($current_page_url, 'login'),
             'googleRegisterUrl' => $this->api->get_google_auth_url($current_page_url, 'register'),
             'wpUsers' => $wp_users,
+            'tier' => strtolower(isset($account_info['tier']) ? $account_info['tier'] : 'pro'),
         ));
     }
 
@@ -215,6 +219,7 @@ class Simco_Admin {
         $domain_id = $this->settings->get_domain_id();
         $domain_settings = $this->settings->get_domain_settings();
         $enabled_roles = $this->settings->get_enabled_roles();
+        $wp_users_only = $this->settings->get_wp_users_only();
         $auto_sync_clients = $this->settings->get_auto_sync_clients();
         $admin_roles = $this->settings->get_admin_roles();
         $can_manage = $this->settings->current_user_can_manage();
@@ -630,6 +635,42 @@ class Simco_Admin {
         $this->settings->save_enabled_roles($sanitized_roles);
 
         wp_send_json_success(array('roles' => $sanitized_roles));
+    }
+
+    /**
+     * AJAX: Save access mode (public / wp_users / sc_login)
+     */
+    public function ajax_save_access_mode() {
+        $this->verify_ajax();
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
+        $mode = isset( $_POST['accessMode'] ) ? sanitize_text_field( wp_unslash( $_POST['accessMode'] ) ) : 'public';
+
+        $valid_modes = array( 'public', 'wp_users', 'sc_login' );
+        if ( ! in_array( $mode, $valid_modes, true ) ) {
+            wp_send_json_error( array( 'message' => 'Invalid access mode' ) );
+        }
+
+        // Set wpUsersOnly (WordPress-local setting)
+        $this->settings->save_wp_users_only( $mode === 'wp_users' );
+
+        // Set tokenAccess on the SC API (only true for sc_login mode)
+        $domain_id = $this->settings->get_domain_id();
+        if ( ! empty( $domain_id ) ) {
+            $result = $this->api->update_domain_settings( $domain_id, array(
+                'tokenAccess' => $mode === 'sc_login',
+            ) );
+
+            if ( ! isset( $result['error'] ) && isset( $result['settings'] ) ) {
+                $this->settings->save_domain(
+                    $domain_id,
+                    $this->settings->get_project_id(),
+                    $result['settings']
+                );
+            }
+        }
+
+        wp_send_json_success( array( 'mode' => $mode ) );
     }
 
     /**

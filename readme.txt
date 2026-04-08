@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,8 @@ Rated 5.0 on Product Hunt & AppSumo
 4. Connect your account or create a free one
 5. Select your project—done!
 
+For a detailed walkthrough with screenshots, see the [WordPress installation guide](https://www.simplecommenter.com/docs/installation/wordpress).
+
 == Frequently Asked Questions ==
 
 = Do my clients need to create an account? =
@@ -115,6 +117,14 @@ Yes! Start with a 14-day free trial. No credit card required.
 
 Feedback is stored securely on Simple Commenter's EU-based servers. You can access it from WordPress admin or the web dashboard.
 
+== Support ==
+
+Need help? We've got you covered:
+
+* **Documentation** — Read the [WordPress installation guide](https://www.simplecommenter.com/docs/installation/wordpress) for a detailed walkthrough
+* **Direct support** — Visit [simplecommenter.com/support](https://www.simplecommenter.com/support) to contact our team
+* **Community** — Post plugin-specific questions in the [WordPress.org support forum](https://wordpress.org/support/plugin/simple-commenter/)
+
 == External Services ==
 
 This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to provide visual feedback functionality. All comment data is processed and stored on SimpleCommenter servers.
@@ -133,8 +143,8 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 
 **Legal:**
 
-* Terms of Service: https://www.simplecommenter.com/terms-conditions
-* Privacy Policy: https://www.simplecommenter.com/privacy
+* [Terms of Service](https://www.simplecommenter.com/terms-conditions)
+* [Privacy Policy](https://www.simplecommenter.com/privacy)
 
 == Screenshots ==
 
@@ -145,6 +155,11 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.7 =
+* Fix: Widget access settings simplified into a single selector for clearer configuration
+* Fix: Widget Visibility role filter now correctly prevents the script from loading for disabled roles
+* Fix: Resolved conflicts between overlapping access control settings
 
 = 1.0.6 =
 * New: View button on comment cards to open the page where the comment was left

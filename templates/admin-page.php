@@ -110,6 +110,14 @@ function simco_get_tier_info($trial) {
         return array('class' => 'sc-tier-business', 'label' => 'Unlimited', 'is_trial' => false, 'tier_label' => 'Unlimited');
     }
 
+    if (in_array($tier, array('solo'))) {
+        return array('class' => 'sc-tier-pro', 'label' => 'Solo', 'is_trial' => false, 'tier_label' => 'Solo');
+    }
+
+    if (in_array($tier, array('team'))) {
+        return array('class' => 'sc-tier-business', 'label' => 'Team', 'is_trial' => false, 'tier_label' => 'Team');
+    }
+
     // pro_paid or other paid tiers
     return array('class' => 'sc-tier-pro', 'label' => 'Pro', 'is_trial' => false, 'tier_label' => 'Pro');
 }
@@ -487,6 +495,40 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                 <div class="sc-error" id="sc-add-domain-error" style="display:none;"></div>
             </div>
 
+            <!-- Access Preference (shown after domain selection) -->
+            <div id="sc-access-preference" class="sc-card" style="display:none;">
+                <h2><?php esc_html_e('Widget Access', 'simple-commenter'); ?></h2>
+                <p><?php esc_html_e('You can change this later in Access settings.', 'simple-commenter'); ?></p>
+
+                <div class="sc-client-access-options" style="margin-top: 16px;">
+                    <label class="sc-radio-option">
+                        <input type="radio" name="onboardingAccessMode" value="wp_users" checked>
+                        <span class="sc-radio-content">
+                            <strong><?php esc_html_e('WordPress users only', 'simple-commenter'); ?></strong>
+                            <span><?php esc_html_e('Only logged-in WordPress users will see the widget. No separate login required — users are automatically identified and comments are tied to their name.', 'simple-commenter'); ?></span>
+                        </span>
+                    </label>
+                    <label class="sc-radio-option">
+                        <input type="radio" name="onboardingAccessMode" value="sc_login">
+                        <span class="sc-radio-content">
+                            <strong><?php esc_html_e('Simple Commenter login required', 'simple-commenter'); ?></strong>
+                            <span><?php esc_html_e('The widget loads for everyone, but users must log in to Simple Commenter before they can comment. Ideal for collecting feedback from external reviewers who don\'t have WordPress accounts.', 'simple-commenter'); ?></span>
+                        </span>
+                    </label>
+                    <label class="sc-radio-option">
+                        <input type="radio" name="onboardingAccessMode" value="public">
+                        <span class="sc-radio-content">
+                            <strong><?php esc_html_e('No login required', 'simple-commenter'); ?></strong>
+                            <span><?php esc_html_e('The widget is open to anyone who can access the page — no login of any kind needed. Works well for public sites or pages already behind a password.', 'simple-commenter'); ?></span>
+                        </span>
+                    </label>
+                </div>
+
+                <button type="button" id="sc-save-onboarding-access" class="button button-primary" style="margin-top: 16px;">
+                    <?php esc_html_e('Save Access Settings', 'simple-commenter'); ?>
+                </button>
+            </div>
+
             <?php if ($can_manage): ?>
             <!-- Disconnect Option -->
             <div class="sc-card sc-card-muted">
@@ -650,6 +692,9 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
 
                         <!-- Theme -->
                         <?php
+                        // Check if solo tier (position-only theme access)
+                        $simco_is_solo = isset($trial['tier']) && strtolower($trial['tier']) === 'solo';
+
                         // Theme values with defaults
                         $simco_theme = isset($domain_settings['theme']) && is_array($domain_settings['theme']) ? $domain_settings['theme'] : array();
                         $simco_theme_primary    = isset($simco_theme['primary']) ? $simco_theme['primary'] : '#F7D070';
@@ -710,6 +755,9 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                             <input type="hidden" name="modalAlign" value="<?php echo esc_attr($simco_modal_align); ?>">
                             <input type="hidden" name="theme[themePreset]" value="<?php echo esc_attr($simco_theme_preset); ?>">
 
+                            <?php if ($simco_is_solo): ?>
+                                <p class="description"><?php esc_html_e('Position only — upgrade to customize full theme.', 'simple-commenter'); ?></p>
+                            <?php else: ?>
                             <!-- Modebox Version -->
                             <div class="sc-field">
                                 <label><?php esc_html_e('Modebox Design', 'simple-commenter'); ?></label>
@@ -784,6 +832,7 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                                     </div>
                                 </div>
                             </div>
+                            <?php endif; ?>
 
                             <!-- Position -->
                             <div class="sc-field">
@@ -882,80 +931,54 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
 
                 <!-- Access Tab -->
                 <div class="sc-settings-tab-content" id="settings-tab-access" style="display:none;">
-                    <!-- Access Control -->
+                    <!-- Widget Access Mode -->
+                    <?php
+                    $simco_wp_users_only = !empty($wp_users_only);
+                    $simco_token_access = !empty($domain_settings['tokenAccess']);
+                    $simco_access_mode = 'public';
+                    if ($simco_wp_users_only) {
+                        $simco_access_mode = 'wp_users';
+                    } elseif ($simco_token_access) {
+                        $simco_access_mode = 'sc_login';
+                    }
+                    ?>
                     <div class="sc-settings-section">
-                        <h4><?php esc_html_e('Access Control', 'simple-commenter'); ?></h4>
+                        <h4><?php esc_html_e('Widget Access', 'simple-commenter'); ?></h4>
 
-                        <div class="sc-access-option">
-                            <div class="sc-access-option-header">
-                                <label class="sc-toggle-label">
-                                    <input type="checkbox" name="conditionalLoading" id="conditionalLoading"
-                                           <?php checked(isset($domain_settings['conditionalLoading']) ? $domain_settings['conditionalLoading'] : false); ?>>
-                                    <strong><?php esc_html_e('Conditional Script Loading', 'simple-commenter'); ?></strong>
-                                </label>
-                            </div>
-                            <p class="sc-access-option-desc">
-                                <?php esc_html_e('Only load widget when', 'simple-commenter'); ?>
-                                <code class="sc-inline-code">?simple-commenter=true</code>
-                                <?php esc_html_e('is in the URL.', 'simple-commenter'); ?>
-                            </p>
+                        <div class="sc-client-access-options" id="sc-access-mode-options">
+                            <label class="sc-radio-option">
+                                <input type="radio" name="accessMode" value="wp_users"
+                                       <?php checked($simco_access_mode, 'wp_users'); ?>>
+                                <span class="sc-radio-content">
+                                    <strong><?php esc_html_e('WordPress users only', 'simple-commenter'); ?></strong>
+                                    <span><?php esc_html_e('Only logged-in WordPress users will see the widget. No separate login required — users are automatically identified and comments are tied to their name.', 'simple-commenter'); ?></span>
+                                </span>
+                            </label>
+                            <label class="sc-radio-option">
+                                <input type="radio" name="accessMode" value="sc_login"
+                                       <?php checked($simco_access_mode, 'sc_login'); ?>>
+                                <span class="sc-radio-content">
+                                    <strong><?php esc_html_e('Simple Commenter login required', 'simple-commenter'); ?></strong>
+                                    <span><?php esc_html_e('The widget loads for everyone, but users must log in to Simple Commenter before they can comment. Ideal for collecting feedback from external reviewers who don\'t have WordPress accounts.', 'simple-commenter'); ?></span>
+                                </span>
+                            </label>
+                            <label class="sc-radio-option">
+                                <input type="radio" name="accessMode" value="public"
+                                       <?php checked($simco_access_mode, 'public'); ?>>
+                                <span class="sc-radio-content">
+                                    <strong><?php esc_html_e('No login required', 'simple-commenter'); ?></strong>
+                                    <span><?php esc_html_e('The widget is open to anyone who can access the page — no login of any kind needed. Works well for public sites or pages already behind a password.', 'simple-commenter'); ?></span>
+                                </span>
+                            </label>
                         </div>
 
-                        <div class="sc-access-option">
-                            <div class="sc-access-option-header">
-                                <label class="sc-toggle-label">
-                                    <input type="checkbox" name="tokenAccess" id="tokenAccess"
-                                           <?php checked(isset($domain_settings['tokenAccess']) ? $domain_settings['tokenAccess'] : false); ?>>
-                                    <strong><?php esc_html_e('Authorized Users Only', 'simple-commenter'); ?></strong>
-                                </label>
-                            </div>
-                            <p class="sc-access-option-desc">
-                                <?php esc_html_e('Require users to log in to Simple Commenter to access the widget. WordPress team members and invited clients are automatically logged in.', 'simple-commenter'); ?>
-                            </p>
-                        </div>
-
-                        <div class="sc-access-option">
-                            <div class="sc-access-option-header">
-                                <strong><?php esc_html_e('Client Registration Mode', 'simple-commenter'); ?></strong>
-                            </div>
-                            <p class="sc-access-option-desc">
-                                <?php esc_html_e('Control how new clients can register to provide feedback. This does not affect widget authorization.', 'simple-commenter'); ?>
-                            </p>
-                            <div class="sc-client-access-options">
-                                <label class="sc-radio-option" id="clientAccessOpenLabel">
-                                    <input type="radio" name="clientAccess" value="open" id="clientAccessOpen"
-                                           <?php checked(isset($domain_settings['clientAccess']) ? $domain_settings['clientAccess'] : 'open', 'open'); ?>>
-                                    <span class="sc-radio-content">
-                                        <strong><?php esc_html_e('Open', 'simple-commenter'); ?></strong>
-                                        <span><?php esc_html_e('Anyone can register and provide feedback', 'simple-commenter'); ?></span>
-                                    </span>
-                                </label>
-                                <label class="sc-radio-option">
-                                    <input type="radio" name="clientAccess" value="closed"
-                                           <?php checked(isset($domain_settings['clientAccess']) ? $domain_settings['clientAccess'] : 'open', 'closed'); ?>>
-                                    <span class="sc-radio-content">
-                                        <strong><?php esc_html_e('Closed', 'simple-commenter'); ?></strong>
-                                        <span><?php esc_html_e('Only invited clients can register', 'simple-commenter'); ?></span>
-                                    </span>
-                                </label>
-                                <label class="sc-radio-option">
-                                    <input type="radio" name="clientAccess" value="request"
-                                           <?php checked(isset($domain_settings['clientAccess']) ? $domain_settings['clientAccess'] : 'open', 'request'); ?>>
-                                    <span class="sc-radio-content">
-                                        <strong><?php esc_html_e('Request Access', 'simple-commenter'); ?></strong>
-                                        <span><?php esc_html_e('Clients can request access, you approve', 'simple-commenter'); ?></span>
-                                    </span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <button type="button" id="sc-save-access" class="button button-primary">
+                        <button type="button" id="sc-save-access" class="button button-primary" style="margin-top: 16px;">
                             <?php esc_html_e('Save Access Settings', 'simple-commenter'); ?>
                         </button>
                     </div>
 
-                    <!-- User Role Access -->
-                    <div class="sc-settings-section">
+                    <!-- Widget Visibility (shown only for WP users only mode) -->
+                    <div class="sc-settings-section" id="sc-visibility-section" style="<?php echo $simco_access_mode === 'wp_users' ? '' : 'display:none;'; ?>">
                         <h4><?php esc_html_e('Widget Visibility', 'simple-commenter'); ?></h4>
                         <p class="description"><?php esc_html_e('Control which WordPress user roles can see the comment widget.', 'simple-commenter'); ?></p>
 
@@ -964,13 +987,9 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                                 <?php
                                 global $wp_roles;
                                 $simco_all_roles = $wp_roles->roles;
-                                $simco_roles_with_guest = array_merge(
-                                    array('guest' => array('name' => 'Guest (Not logged in)')),
-                                    $simco_all_roles
-                                );
 
-                                foreach ($simco_roles_with_guest as $simco_role_slug => $simco_role_info):
-                                    $simco_role_name = is_array($simco_role_info) && isset($simco_role_info['name']) ? $simco_role_info['name'] : $simco_role_slug;
+                                foreach ($simco_all_roles as $simco_role_slug => $simco_role_info):
+                                    $simco_role_name = isset($simco_role_info['name']) ? $simco_role_info['name'] : $simco_role_slug;
                                     $simco_is_checked = empty($enabled_roles) || in_array($simco_role_slug, $enabled_roles);
                                 ?>
                                     <label>
@@ -992,11 +1011,68 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                         </form>
                     </div>
 
+                    <!-- Client Registration Mode (shown only for SC login mode) -->
+                    <div class="sc-settings-section" id="sc-client-registration-section" style="<?php echo $simco_access_mode === 'sc_login' ? '' : 'display:none;'; ?>">
+                        <h4><?php esc_html_e('Client Registration Mode', 'simple-commenter'); ?></h4>
+                        <p class="description"><?php esc_html_e('Control how new clients can register to provide feedback.', 'simple-commenter'); ?></p>
+
+                        <div class="sc-client-access-options">
+                            <label class="sc-radio-option">
+                                <input type="radio" name="clientAccess" value="open"
+                                       <?php checked(isset($domain_settings['clientAccess']) ? $domain_settings['clientAccess'] : 'open', 'open'); ?>>
+                                <span class="sc-radio-content">
+                                    <strong><?php esc_html_e('Open', 'simple-commenter'); ?></strong>
+                                    <span><?php esc_html_e('Anyone can register and provide feedback', 'simple-commenter'); ?></span>
+                                </span>
+                            </label>
+                            <label class="sc-radio-option">
+                                <input type="radio" name="clientAccess" value="closed"
+                                       <?php checked(isset($domain_settings['clientAccess']) ? $domain_settings['clientAccess'] : 'open', 'closed'); ?>>
+                                <span class="sc-radio-content">
+                                    <strong><?php esc_html_e('Closed', 'simple-commenter'); ?></strong>
+                                    <span><?php esc_html_e('Only invited clients can register', 'simple-commenter'); ?></span>
+                                </span>
+                            </label>
+                            <label class="sc-radio-option">
+                                <input type="radio" name="clientAccess" value="request"
+                                       <?php checked(isset($domain_settings['clientAccess']) ? $domain_settings['clientAccess'] : 'open', 'request'); ?>>
+                                <span class="sc-radio-content">
+                                    <strong><?php esc_html_e('Request Access', 'simple-commenter'); ?></strong>
+                                    <span><?php esc_html_e('Clients can request access, you approve', 'simple-commenter'); ?></span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <button type="button" id="sc-save-client-access" class="button button-primary" style="margin-top: 16px;">
+                            <?php esc_html_e('Save Registration Settings', 'simple-commenter'); ?>
+                        </button>
+                    </div>
+
+                    <!-- Conditional Script Loading -->
+                    <div class="sc-settings-section">
+                        <h4><?php esc_html_e('Advanced', 'simple-commenter'); ?></h4>
+
+                        <div class="sc-access-option">
+                            <div class="sc-access-option-header">
+                                <label class="sc-toggle-label">
+                                    <input type="checkbox" name="conditionalLoading" id="conditionalLoading"
+                                           <?php checked(isset($domain_settings['conditionalLoading']) ? $domain_settings['conditionalLoading'] : false); ?>>
+                                    <strong><?php esc_html_e('Conditional Script Loading', 'simple-commenter'); ?></strong>
+                                </label>
+                            </div>
+                            <p class="sc-access-option-desc">
+                                <?php esc_html_e('Only load widget when', 'simple-commenter'); ?>
+                                <code class="sc-inline-code">?simple-commenter=true</code>
+                                <?php esc_html_e('is in the URL.', 'simple-commenter'); ?>
+                            </p>
+                        </div>
+                    </div>
+
                     <?php if (current_user_can('administrator')): ?>
                     <!-- Management Permissions -->
                     <div class="sc-settings-section">
                         <h4><?php esc_html_e('Management Permissions', 'simple-commenter'); ?></h4>
-                        <p class="description"><?php esc_html_e('Which roles can manage plugin settings. These roles also sync as Team Members (counts toward your member limit).', 'simple-commenter'); ?></p>
+                        <p class="description"><?php esc_html_e('Which WordPress roles can manage this plugin\'s settings. These roles are synced as Team Members and use a paid member slot.', 'simple-commenter'); ?></p>
 
                         <form id="sc-admin-roles-form">
                             <div class="sc-roles-grid">
@@ -1029,33 +1105,43 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                 <!-- Team & Clients Tab -->
                 <div class="sc-settings-tab-content" id="settings-tab-team" style="display:none;">
                     <!-- WordPress User Sync (moved to top) -->
+                    <?php
+                    $simco_sync_is_solo = isset($trial['tier']) && strtolower($trial['tier']) === 'solo';
+                    ?>
                     <div class="sc-sync-box">
                         <div class="sc-sync-header">
                             <div class="sc-field sc-toggle">
                                 <label>
                                     <input type="checkbox" id="sc-auto-sync-team" name="autoSync"
-                                           <?php checked($auto_sync_clients); ?>>
+                                           <?php checked($auto_sync_clients && !$simco_sync_is_solo); ?>
+                                           <?php disabled($simco_sync_is_solo); ?>>
                                     <strong><?php esc_html_e('WordPress User Sync', 'simple-commenter'); ?></strong>
                                 </label>
                             </div>
-                            <button type="button" id="sc-save-sync" class="button button-small">
+                            <button type="button" id="sc-save-sync" class="button button-small" <?php disabled($simco_sync_is_solo); ?>>
                                 <?php esc_html_e('Save', 'simple-commenter'); ?>
                             </button>
                         </div>
+                        <?php if ($simco_sync_is_solo): ?>
+                            <p class="description" style="color: #b32d2e;">
+                                <?php esc_html_e('Not available on the Solo plan. WordPress administrators have admin access to this site — admin-access users are synced as team members, but Solo only supports 1 member (you). Upgrade to add more team members.', 'simple-commenter'); ?>
+                            </p>
+                        <?php else: ?>
                         <p class="description"><?php esc_html_e('Automatically sync WordPress users to SimpleCommenter when they visit your site.', 'simple-commenter'); ?></p>
+                        <?php endif; ?>
                         <div class="sc-role-mapping-box">
-                            <span class="sc-role-mapping-title"><?php esc_html_e('Role mapping:', 'simple-commenter'); ?></span>
+                            <span class="sc-role-mapping-title"><?php esc_html_e('How WordPress roles sync:', 'simple-commenter'); ?></span>
                             <ul class="sc-role-mapping-list">
-                                <li><strong><?php esc_html_e('WordPress Administrators', 'simple-commenter'); ?></strong> &rarr; <?php esc_html_e('Member (role: user)', 'simple-commenter'); ?></li>
-                                <li><strong><?php esc_html_e('Roles with Management Permission', 'simple-commenter'); ?></strong> &rarr; <?php esc_html_e('Member (role: team)', 'simple-commenter'); ?></li>
-                                <li><strong><?php esc_html_e('Everyone else', 'simple-commenter'); ?></strong> &rarr; <?php esc_html_e('Client (unlimited)', 'simple-commenter'); ?></li>
+                                <li><strong><?php esc_html_e('WordPress Administrators', 'simple-commenter'); ?></strong> &rarr; <?php esc_html_e('Team Member (Workspace Admin) — uses a member slot, gets full dashboard access', 'simple-commenter'); ?></li>
+                                <li><strong><?php esc_html_e('Roles with Management Permission', 'simple-commenter'); ?></strong> &rarr; <?php esc_html_e('Team Member (Team Lead) — uses a member slot, can manage comments', 'simple-commenter'); ?></li>
+                                <li><strong><?php esc_html_e('Everyone else', 'simple-commenter'); ?></strong> &rarr; <?php esc_html_e('Client (free, unlimited) — can leave feedback only', 'simple-commenter'); ?></li>
                             </ul>
                             <p class="description" style="margin-top: 8px;">
-                                <?php esc_html_e('Configure which roles have Management Permission in the Access tab.', 'simple-commenter'); ?>
+                                <?php esc_html_e('Team Members count toward your plan\'s member limit. Clients are always free and unlimited. Configure which roles have Management Permission in the Access tab.', 'simple-commenter'); ?>
                             </p>
                         </div>
                         <div class="sc-sync-actions">
-                            <button type="button" id="sc-sync-now" class="button button-primary">
+                            <button type="button" id="sc-sync-now" class="button button-primary" <?php disabled($simco_sync_is_solo); ?>>
                                 <?php esc_html_e('Sync Now', 'simple-commenter'); ?>
                             </button>
                             <span id="sc-sync-status" class="sc-sync-status"></span>

@@ -163,6 +163,7 @@ class Simco_Settings {
         delete_option('simco_settings');
         delete_option('simco_account_info');
         delete_option('simco_enabled_roles');
+        delete_option('simco_wp_users_only');
 
         // Clear caches
         delete_transient('simco_account_cache');
@@ -231,6 +232,24 @@ class Simco_Settings {
      */
     public function save_enabled_roles($roles) {
         update_option('simco_enabled_roles', $roles);
+    }
+
+    /**
+     * Get WordPress-only access mode
+     *
+     * @return bool Whether widget is restricted to logged-in WordPress users only
+     */
+    public function get_wp_users_only() {
+        return (bool) get_option('simco_wp_users_only', false);
+    }
+
+    /**
+     * Save WordPress-only access mode
+     *
+     * @param bool $enabled Whether to restrict to WP users only
+     */
+    public function save_wp_users_only($enabled) {
+        update_option('simco_wp_users_only', (bool) $enabled);
     }
 
     /**

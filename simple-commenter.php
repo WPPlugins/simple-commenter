@@ -3,13 +3,12 @@
  * Plugin Name: Simple Commenter - Website Feedback tool
  * Plugin URI: https://simplecommenter.com
  * Description: The website feedback tool your clients will actually use. Collect visual feedback with screenshots, annotations, and file uploads—directly on your WordPress site.
- * Version: 1.0.6
+ * Version: 1.0.7
  * Author: Simple Commenter
  * Author URI: https://ander.ee
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: simple-commenter
- * Domain Path: /languages
  */
 
 // Prevent direct access
@@ -18,7 +17,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('SIMCO_VERSION', '1.0.6');
+define('SIMCO_VERSION', '1.0.7');
 define('SIMCO_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('SIMCO_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('SIMCO_API_BASE', 'https://www.simplecommenter.com/api');

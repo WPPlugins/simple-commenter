@@ -129,12 +129,16 @@
             // Admin roles form
             $('#sc-admin-roles-form').on('submit', this.handleSaveAdminRoles.bind(this));
 
-            // Access settings
-            $('#sc-save-access').on('click', this.handleSaveAccessSettings.bind(this));
+            // Access mode
+            $('#sc-save-access').on('click', this.handleSaveAccessMode.bind(this));
+            $('input[name="accessMode"]').on('change', this.updateAccessSubSections);
+            $('#sc-save-client-access').on('click', this.handleSaveClientAccess.bind(this));
 
-            // Toggle Open registration option based on Authorized Users setting
-            $('#tokenAccess').on('change', this.updateClientAccessOptions);
-            this.updateClientAccessOptions();
+            // Access preference (onboarding)
+            $('#sc-save-onboarding-access').on('click', function() {
+                var mode = $('input[name="onboardingAccessMode"]:checked').val() || 'wp_users';
+                SC.saveAccessPreference(mode);
+            });
 
             // Change project
             $('#sc-change-project').on('click', this.handleChangeProject.bind(this));
@@ -929,6 +933,10 @@
          * Handle save sync settings
          */
         handleSaveSyncSettings: function() {
+            if (simcoAdmin.tier === 'solo') {
+                SC.showError('Auto-sync is not available on the Solo plan. WordPress administrators have admin access to this site — admin-access users are synced as team members, but Solo only supports 1 member (you). Upgrade to add more team members.');
+                return;
+            }
             const autoSync = $('#sc-auto-sync-team').is(':checked');
 
             const $button = $('#sc-save-sync');
@@ -966,6 +974,10 @@
          * Handle Sync Now - sync all WordPress users to SimpleCommenter
          */
         handleSyncNow: function() {
+            if (simcoAdmin.tier === 'solo') {
+                SC.showError('Sync is not available on the Solo plan. WordPress administrators have admin access to this site — admin-access users are synced as team members, but Solo only supports 1 member (you). Upgrade to add more team members.');
+                return;
+            }
             const $button = $('#sc-sync-now');
             const $status = $('#sc-sync-status');
             const originalText = $button.text();
@@ -1075,38 +1087,85 @@
         },
 
         /**
-         * Toggle Open registration option based on Authorized Users setting
+         * Show/hide sub-sections based on selected access mode
          */
-        updateClientAccessOptions: function() {
-            const tokenAccess = $('#tokenAccess').is(':checked');
-            const $openOption = $('#clientAccessOpenLabel');
-            const $openRadio = $('#clientAccessOpen');
-
-            if (tokenAccess) {
-                $openOption.addClass('sc-radio-option-disabled');
-                $openRadio.prop('disabled', true);
-                // If Open was selected, switch to Closed
-                if ($openRadio.is(':checked')) {
-                    $('input[name="clientAccess"][value="closed"]').prop('checked', true);
-                }
-            } else {
-                $openOption.removeClass('sc-radio-option-disabled');
-                $openRadio.prop('disabled', false);
-            }
+        updateAccessSubSections: function() {
+            var mode = $('input[name="accessMode"]:checked').val();
+            $('#sc-visibility-section').toggle(mode === 'wp_users');
+            $('#sc-client-registration-section').toggle(mode === 'sc_login');
         },
 
         /**
-         * Handle save access settings
+         * Save access preference during onboarding (after domain selection)
          */
-        handleSaveAccessSettings: function() {
+        saveAccessPreference: function(mode) {
+            var $button = $('#sc-save-onboarding-access');
+            $button.prop('disabled', true).text('Saving...');
+
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: {
+                    action: 'simco_save_access_mode',
+                    nonce: simcoAdmin.nonce,
+                    accessMode: mode
+                },
+                success: function() {
+                    location.reload();
+                },
+                error: function() {
+                    location.reload();
+                }
+            });
+        },
+
+        /**
+         * Handle save access mode (the main radio selector)
+         */
+        handleSaveAccessMode: function() {
             const $button = $('#sc-save-access');
             const originalText = $button.text();
 
             $button.prop('disabled', true).text('Saving...');
 
-            const settings = {
-                conditionalLoading: $('#conditionalLoading').is(':checked'),
-                tokenAccess: $('#tokenAccess').is(':checked'),
+            var mode = $('input[name="accessMode"]:checked').val();
+
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: {
+                    action: 'simco_save_access_mode',
+                    nonce: simcoAdmin.nonce,
+                    accessMode: mode
+                },
+                success: function(response) {
+                    if (response.success) {
+                        $button.text('Saved!');
+                        setTimeout(function() {
+                            $button.prop('disabled', false).text(originalText);
+                        }, 2000);
+                    } else {
+                        SC.showError(response.data.message);
+                        $button.prop('disabled', false).text(originalText);
+                    }
+                },
+                error: function() {
+                    SC.showError('Failed to save access settings.');
+                    $button.prop('disabled', false).text(originalText);
+                }
+            });
+        },
+
+        /**
+         * Handle save client access (registration mode)
+         */
+        handleSaveClientAccess: function() {
+            const $button = $('#sc-save-client-access');
+            const originalText = $button.text();
+
+            $button.prop('disabled', true).text('Saving...');
+
+            var settings = {
                 clientAccess: $('input[name="clientAccess"]:checked').val() || 'open'
             };
 
@@ -1130,7 +1189,7 @@
                     }
                 },
                 error: function() {
-                    SC.showError('Failed to save access settings.');
+                    SC.showError('Failed to save registration settings.');
                     $button.prop('disabled', false).text(originalText);
                 }
             });
@@ -1175,7 +1234,14 @@
                 },
                 success: function(response) {
                     if (response.success) {
-                        location.reload();
+                        // Show access preference step if available (onboarding)
+                        var $accessPref = $('#sc-access-preference');
+                        if ($accessPref.length) {
+                            $container.closest('.sc-card').hide();
+                            $accessPref.show();
+                        } else {
+                            location.reload();
+                        }
                     } else {
                         SC.showError(response.data.message);
                         $buttons.prop('disabled', false);

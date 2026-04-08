@@ -2945,7 +2945,7 @@ textarea.sc-reply-text::placeholder {
   align-items: flex-start;
   gap: 10px;
   padding: 12px 14px;
-  background: #f7f7f7;
+  background: #fff;
   border-radius: 8px;
   border: 1px solid #e1e1e1;
   cursor: pointer;
@@ -2954,7 +2954,7 @@ textarea.sc-reply-text::placeholder {
 
 .sc-radio-option:hover {
   border-color: #b1b1b1;
-  background: #fff;
+  background: #e1e1e1;
 }
 
 .sc-radio-option input[type="radio"] {
