@@ -2453,7 +2453,7 @@
             $button.prop('disabled', true).text('Sending...');
 
             const formData = new FormData();
-            formData.append('action', 'sc_add_reply');
+            formData.append('action', 'simco_add_reply');
             formData.append('nonce', simcoAdmin.nonce);
             formData.append('commentId', commentId);
             formData.append('text', text);
@@ -2489,12 +2489,22 @@
                         // Make sure replies are visible
                         $repliesList.show();
                     } else {
-                        alert(response.data?.message || 'Failed to add reply');
+                        const code = response.data && response.data.code ? ' [' + response.data.code + ']' : '';
+                        const msg = response.data && response.data.message ? response.data.message : 'Failed to add reply';
+                        alert('Reply failed' + code + ': ' + msg);
                     }
                     $button.prop('disabled', false).text(originalText);
                 },
-                error: function() {
-                    alert('Failed to add reply');
+                error: function(xhr, status, err) {
+                    const bodyText = xhr && xhr.responseText ? xhr.responseText : '';
+                    let parsed;
+                    try { parsed = JSON.parse(bodyText); } catch (e) { parsed = null; }
+                    const code = parsed && parsed.data && parsed.data.code ? parsed.data.code : (xhr && xhr.status ? 'http_' + xhr.status : 'network');
+                    const msg = parsed && parsed.data && parsed.data.message ? parsed.data.message : (bodyText || err || 'Network error');
+                    alert('Reply failed [' + code + ']: ' + msg);
+                    if (window.console && console.error) {
+                        console.error('[SimCo] reply failed', { status: xhr && xhr.status, code: code, message: msg, body: bodyText });
+                    }
                     $button.prop('disabled', false).text(originalText);
                 }
             });

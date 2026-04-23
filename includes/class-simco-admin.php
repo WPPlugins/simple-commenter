@@ -1024,6 +1024,18 @@ class Simco_Admin {
     }
 
     /**
+     * Emit a diagnostic log line for reply-submission failures so the exact
+     * bailout reason is visible when WP_DEBUG is on. Each failure branch uses
+     * a unique `code` to distinguish nonce / validation / host / API failures.
+     */
+    private function log_reply_diag($code, $context = null) {
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Debug-only, gated by WP_DEBUG
+            error_log('[SimCo] reply: ' . $code . ' ctx=' . wp_json_encode($context));
+        }
+    }
+
+    /**
      * AJAX: Add reply to comment
      */
     public function ajax_add_reply() {
@@ -1032,22 +1044,27 @@ class Simco_Admin {
         $domain_id = $this->settings->get_domain_id();
 
         if (empty($domain_id)) {
-            wp_send_json_error(array('message' => 'No project selected'));
+            $this->log_reply_diag('missing_project');
+            wp_send_json_error(array('code' => 'missing_project', 'message' => 'No project selected'));
             return;
         }
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax_read()
         $comment_id = isset( $_POST['commentId'] ) ? sanitize_text_field( wp_unslash( $_POST['commentId'] ) ) : '';
         $text = isset( $_POST['text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['text'] ) ) : '';
+        $content_type = isset( $_SERVER['CONTENT_TYPE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['CONTENT_TYPE'] ) ) : '';
+        $has_file = ! empty( $_FILES['file'] ) && ! empty( $_FILES['file']['tmp_name'] );
         // phpcs:enable WordPress.Security.NonceVerification.Missing
 
         if (empty($comment_id)) {
-            wp_send_json_error(array('message' => 'Comment ID is required'));
+            $this->log_reply_diag('missing_comment', array('content_type' => $content_type));
+            wp_send_json_error(array('code' => 'missing_comment', 'message' => 'Comment ID is required'));
             return;
         }
 
-        if (empty($text)) {
-            wp_send_json_error(array('message' => 'Reply text is required'));
+        if (empty($text) && ! $has_file) {
+            $this->log_reply_diag('missing_text', array('content_type' => $content_type));
+            wp_send_json_error(array('code' => 'missing_text', 'message' => 'Reply text is required'));
             return;
         }
 
@@ -1057,14 +1074,14 @@ class Simco_Admin {
         $email = $current_user->user_email;
 
         // Check if file was uploaded
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above
-        if ( ! empty( $_FILES['file'] ) && ! empty( $_FILES['file']['tmp_name'] ) ) {
+        if ( $has_file ) {
             // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Validated below, nonce verified in verify_ajax()
             $file = $_FILES['file'];
 
             // Validate the uploaded file
             if ( ! is_uploaded_file( $file['tmp_name'] ) ) {
-                wp_send_json_error( array( 'message' => 'Invalid file upload' ) );
+                $this->log_reply_diag('invalid_upload', array('error' => $file['error'] ?? null));
+                wp_send_json_error( array( 'code' => 'invalid_upload', 'message' => 'Invalid file upload' ) );
                 return;
             }
 
@@ -1075,14 +1092,16 @@ class Simco_Admin {
             finfo_close( $finfo );
 
             if ( ! in_array( $mime_type, $allowed_types, true ) ) {
-                wp_send_json_error( array( 'message' => 'File type not allowed. Allowed: images and PDF.' ) );
+                $this->log_reply_diag('bad_mime', array('mime' => $mime_type));
+                wp_send_json_error( array( 'code' => 'bad_mime', 'message' => 'File type not allowed. Allowed: images and PDF.' ) );
                 return;
             }
 
             // Check file size (max 10MB)
             $max_size = 10 * 1024 * 1024;
             if ( $file['size'] > $max_size ) {
-                wp_send_json_error( array( 'message' => 'File too large (max 10MB)' ) );
+                $this->log_reply_diag('file_too_large', array('size' => $file['size']));
+                wp_send_json_error( array( 'code' => 'file_too_large', 'message' => 'File too large (max 10MB)' ) );
                 return;
             }
 
@@ -1099,7 +1118,16 @@ class Simco_Admin {
         }
 
         if (isset($result['error'])) {
-            wp_send_json_error(array('message' => $result['error']));
+            $this->log_reply_diag('api_error', array(
+                'error' => $result['error'],
+                'status' => $result['status'] ?? null,
+                'with_file' => $has_file,
+            ));
+            wp_send_json_error(array(
+                'code' => 'api_error',
+                'message' => $result['error'],
+                'status' => $result['status'] ?? null,
+            ));
             return;
         }
 

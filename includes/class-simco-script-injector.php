@@ -38,6 +38,17 @@ class Simco_Script_Injector {
     }
 
     /**
+     * Emit a diagnostic log line identifying the exact injection gate that
+     * prevented the widget from loading. Enabled only when WP_DEBUG is on.
+     */
+    private function log_skip($reason, $context = null) {
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Debug-only, gated by WP_DEBUG
+            error_log('[SimCo] skip: ' . $reason . ' ctx=' . wp_json_encode($context));
+        }
+    }
+
+    /**
      * Initialize script injection
      */
     public function init() {
@@ -49,6 +60,7 @@ class Simco_Script_Injector {
         // Skip page builder editors (they render on the frontend URL)
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check, no data processing
         if (isset($_GET['bricks']) || isset($_GET['bricksIframe'])) {
+            $this->log_skip('page_builder_iframe');
             return;
         }
 
@@ -57,16 +69,34 @@ class Simco_Script_Injector {
 
         // Check if widget should be active
         if (!$this->settings->is_widget_active()) {
+            $domain_settings = $this->settings->get_domain_settings();
+            $trial = method_exists($this->settings, 'get_trial_info')
+                ? $this->settings->get_trial_info()
+                : null;
+            $this->log_skip('widget_not_active', array(
+                'connected'   => $this->settings->is_connected(),
+                'project_id'  => $this->settings->get_project_id(),
+                'active_flag' => array_key_exists('active', (array) $domain_settings)
+                    ? $domain_settings['active']
+                    : '(missing)',
+                'trial'       => $trial,
+            ));
             return;
         }
 
         // Check conditional loading setting
         if ($this->should_skip_conditional_loading()) {
+            $this->log_skip('conditional_loading_enabled');
             return;
         }
 
         // Skip loading entirely if current user's role is not enabled
         if (!$this->is_current_user_enabled()) {
+            $this->log_skip('user_role_disabled', array(
+                'wp_users_only' => $this->settings->get_wp_users_only(),
+                'logged_in'     => is_user_logged_in(),
+                'enabled_roles' => $this->settings->get_enabled_roles(),
+            ));
             return;
         }
 
@@ -142,6 +172,12 @@ class Simco_Script_Injector {
         $identifier_param = $this->settings->get_script_identifier_param();
 
         if (empty($identifier)) {
+            $settings = $this->settings->get_domain_settings();
+            $this->log_skip('empty_identifier', array(
+                'publicKey'  => isset($settings['publicKey']) ? $settings['publicKey'] : '(missing)',
+                'domain'     => isset($settings['domain']) ? $settings['domain'] : '(missing)',
+                'project_id' => $this->settings->get_project_id(),
+            ));
             return;
         }
 

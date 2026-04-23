@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,11 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.8 =
+* Fix: Replies from the plugin admin page were failing with a 400 error because the AJAX action name didn't match the server handler
+* Fix: Replies with only an attachment (no text) now submit correctly
+* New: Diagnostic logging (enabled with WP_DEBUG) for reply submission and widget script injection, to speed up troubleshooting
 
 = 1.0.7 =
 * Fix: Widget access settings simplified into a single selector for clearer configuration
