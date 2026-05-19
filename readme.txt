@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.8
+Stable tag: 1.0.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,10 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.9 =
+* Fix: Account owners whose WordPress email differs from their SimpleCommenter email were being signed in as a team member of their own account when clicking Open Dashboard
+* New: "Sign in as account owner" button lets WordPress admins verify ownership via a one-time consent flow on simplecommenter.com; once verified, future Open Dashboard clicks correctly sign in as the account owner
 
 = 1.0.8 =
 * Fix: Replies from the plugin admin page were failing with a 400 error because the AJAX action name didn't match the server handler

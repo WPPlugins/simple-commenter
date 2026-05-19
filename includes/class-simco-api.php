@@ -220,7 +220,7 @@ class Simco_API {
      * @param string $redirect Optional redirect path after login (e.g., '/app/pricing')
      * @return array Response with login URL and token
      */
-    public function get_wp_login_link($email, $name, $wp_role, $is_wp_admin, $has_manage_permission, $domain_id, $redirect = null) {
+    public function get_wp_login_link($email, $name, $wp_role, $is_wp_admin, $has_manage_permission, $domain_id, $redirect = null, $wp_user_id = null) {
         $data = array(
             'email' => $email,
             'name' => $name,
@@ -234,7 +234,37 @@ class Simco_API {
             $data['redirect'] = $redirect;
         }
 
+        if (!empty($wp_user_id)) {
+            $data['wpUserId'] = intval($wp_user_id);
+        }
+
         return $this->request('/external/wp-login', 'POST', $data);
+    }
+
+    /**
+     * Start the owner-verification flow for a WordPress user.
+     *
+     * @param int    $wp_user_id WordPress user ID requesting verification
+     * @param string $return_url URL of the plugin admin page to return to
+     * @return array { code, verifyUrl } on success, or { error }
+     */
+    public function start_owner_verify($wp_user_id, $return_url) {
+        return $this->request('/external/wp-verify-owner/start', 'POST', array(
+            'wpUserId' => intval($wp_user_id),
+            'returnUrl' => $return_url,
+        ));
+    }
+
+    /**
+     * Check whether a previously started owner verification has been confirmed.
+     *
+     * @param string $code Verification code returned from start_owner_verify
+     * @return array { confirmed, wpUserId? }
+     */
+    public function check_owner_verify($code) {
+        return $this->request('/external/wp-verify-owner/check', 'POST', array(
+            'code' => $code,
+        ));
     }
 
     /**

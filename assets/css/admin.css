@@ -275,6 +275,9 @@ body.wp-admin
 
 .sc-wp-user-actions {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .sc-account-bar-dashboard {

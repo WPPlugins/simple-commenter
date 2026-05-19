@@ -70,6 +70,8 @@ class Simco_Admin {
         add_action('wp_ajax_simco_sync_all_users', array($this, 'ajax_sync_all_users'));
         add_action('wp_ajax_simco_get_upgrade_link', array($this, 'ajax_get_upgrade_link'));
         add_action('wp_ajax_simco_sync_current_user', array($this, 'ajax_sync_current_user'));
+        add_action('wp_ajax_simco_start_owner_verify', array($this, 'ajax_start_owner_verify'));
+        add_action('wp_ajax_simco_check_owner_verify', array($this, 'ajax_check_owner_verify'));
     }
 
     /**
@@ -554,7 +556,9 @@ class Simco_Admin {
             $wp_role,
             $is_wp_admin,
             $has_manage_permission,
-            $domain_id
+            $domain_id,
+            null,
+            $current_user->ID
         );
 
         if (isset($result['error'])) {
@@ -568,6 +572,64 @@ class Simco_Admin {
         }
 
         wp_send_json_success($result);
+    }
+
+    /**
+     * AJAX: Start the owner-verification consent flow.
+     * Returns a verifyUrl that should be opened in a new tab on the SC site.
+     */
+    public function ajax_start_owner_verify() {
+        $this->verify_ajax_admin();
+
+        $current_user = wp_get_current_user();
+        $return_url = admin_url('admin.php?page=simple-commenter');
+
+        $result = $this->api->start_owner_verify($current_user->ID, $return_url);
+
+        if (isset($result['error'])) {
+            wp_send_json_error(array('message' => $result['error']));
+            return;
+        }
+
+        wp_send_json_success($result);
+    }
+
+    /**
+     * AJAX: Poll for completion of the owner-verification flow.
+     * On confirmation, stores per-WP-user meta so future "Open Dashboard" clicks
+     * receive an owner token.
+     */
+    public function ajax_check_owner_verify() {
+        $this->verify_ajax_admin();
+
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax_admin()
+        $code = isset($_POST['code']) ? sanitize_text_field(wp_unslash($_POST['code'])) : '';
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+
+        if (empty($code)) {
+            wp_send_json_error(array('message' => 'Verification code is required'));
+            return;
+        }
+
+        $result = $this->api->check_owner_verify($code);
+
+        if (isset($result['error'])) {
+            wp_send_json_error(array('message' => $result['error']));
+            return;
+        }
+
+        $confirmed = !empty($result['confirmed']);
+        $current_user_id = get_current_user_id();
+        $returned_wp_user_id = isset($result['wpUserId']) ? intval($result['wpUserId']) : 0;
+
+        if ($confirmed && $returned_wp_user_id === intval($current_user_id)) {
+            update_user_meta($current_user_id, 'simco_owner_verified', 1);
+            update_user_meta($current_user_id, 'simco_owner_verified_at', time());
+        }
+
+        wp_send_json_success(array(
+            'confirmed' => $confirmed,
+        ));
     }
 
     /**
@@ -1270,7 +1332,8 @@ class Simco_Admin {
             $is_wp_admin,
             $has_manage_permission,
             $domain_id ?: '',
-            '/app/pricing'  // Redirect to pricing page after login
+            '/app/pricing',  // Redirect to pricing page after login
+            $current_user->ID
         );
 
         if (isset($result['error'])) {

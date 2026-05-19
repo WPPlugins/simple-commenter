@@ -128,6 +128,14 @@ $simco_display_name = isset($domain_settings['projectName']) && !empty($domain_s
     ? $domain_settings['projectName']
     : (isset($account['email']) ? $account['email'] : 'N/A');
 $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
+
+// Owner verification visibility: WP admin + email mismatch + not yet verified
+$simco_owner_email_matches = !empty($account['email']) && !empty($wp_user_email)
+    && strtolower($account['email']) === strtolower($wp_user_email);
+$simco_already_owner_verified = (bool) get_user_meta(get_current_user_id(), 'simco_owner_verified', true);
+$simco_show_owner_verify = !empty($wp_user_is_admin)
+    && !$simco_owner_email_matches
+    && !$simco_already_owner_verified;
 ?>
 
 <div class="wrap sc-admin">
@@ -444,6 +452,11 @@ $simco_account_initial = strtoupper(substr($simco_display_name, 0, 1));
                     <?php else: ?>
                         <button id="sc-sync-me" class="button button-primary">
                             <?php esc_html_e('Connect to SimpleCommenter', 'simple-commenter'); ?>
+                        </button>
+                    <?php endif; ?>
+                    <?php if ($simco_show_owner_verify): ?>
+                        <button id="sc-verify-as-owner" class="button button-link" title="<?php esc_attr_e('Your WordPress email differs from your SimpleCommenter account email. Verify ownership to sign in as the account owner.', 'simple-commenter'); ?>">
+                            <?php esc_html_e('Sign in as account owner', 'simple-commenter'); ?>
                         </button>
                     <?php endif; ?>
                 </div>

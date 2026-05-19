@@ -94,6 +94,9 @@
             // Open Dashboard
             $('#sc-open-dashboard').on('click', this.handleOpenDashboard.bind(this));
 
+            // Verify as account owner button (shown when WP email != SC account email)
+            $('#sc-verify-as-owner').on('click', this.handleVerifyAsOwner.bind(this));
+
             // Sync current user (Connect to SimpleCommenter button)
             $('#sc-sync-me').on('click', this.handleSyncCurrentUser.bind(this));
 
@@ -374,6 +377,66 @@
                     SC.showError('Failed to get login link.');
                     $button.prop('disabled', false).text(originalText);
                 }
+            });
+        },
+
+        /**
+         * Handle "Sign in as account owner" — start the verification consent flow,
+         * open the SC verify page in a new tab, and poll for confirmation.
+         */
+        handleVerifyAsOwner: function() {
+            const $button = $('#sc-verify-as-owner');
+            const originalText = $button.text();
+
+            $button.prop('disabled', true).text('Opening...');
+
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: {
+                    action: 'simco_start_owner_verify',
+                    nonce: simcoAdmin.nonce
+                }
+            }).done(function(response) {
+                if (!response.success || !response.data || !response.data.verifyUrl) {
+                    SC.showError((response.data && response.data.message) || 'Failed to start verification.');
+                    $button.prop('disabled', false).text(originalText);
+                    return;
+                }
+
+                window.open(response.data.verifyUrl, '_blank');
+                $button.text('Waiting for confirmation...');
+
+                const code = response.data.code;
+                let attempts = 0;
+                const maxAttempts = 100; // ~5 minutes at 3s intervals
+                const poll = setInterval(function() {
+                    attempts++;
+                    if (attempts > maxAttempts) {
+                        clearInterval(poll);
+                        $button.prop('disabled', false).text(originalText);
+                        SC.showError('Verification timed out. Please try again.');
+                        return;
+                    }
+
+                    $.ajax({
+                        url: simcoAdmin.ajaxUrl,
+                        method: 'POST',
+                        data: {
+                            action: 'simco_check_owner_verify',
+                            nonce: simcoAdmin.nonce,
+                            code: code
+                        }
+                    }).done(function(r) {
+                        if (r && r.success && r.data && r.data.confirmed) {
+                            clearInterval(poll);
+                            window.location.reload();
+                        }
+                    });
+                }, 3000);
+            }).fail(function() {
+                SC.showError('Failed to start verification.');
+                $button.prop('disabled', false).text(originalText);
             });
         },
 
