@@ -243,9 +243,9 @@ body.wp-admin
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-radius: 9999px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  color: #4b5563;
+  background: #f7f7f7;
+  border: 1px solid rgba(34, 34, 34, 0.1);
+  color: #626262;
 }
 
 .sc-sync-status-badge {
@@ -1758,8 +1758,8 @@ code.sc-inline-code {
 .sc-status-tabs {
   display: flex;
   gap: 0;
-  background: #f9fafb;
-  border: 1px solid #f3f4f6;
+  background: #f7f7f7;
+  border: 1px solid rgba(34, 34, 34, 0.1);
   border-radius: 8px;
   padding: 4px;
   flex-wrap: wrap;
@@ -1813,11 +1813,11 @@ code.sc-inline-code {
   padding: 0 24px 0 8px;
   font-size: 13px;
   color: #515151;
-  background: #f9fafb
+  background: #f7f7f7
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237e7e7e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 8px center;
-  border: 1px solid #f3f4f6;
-  border-radius: 6px;
+  border: 1px solid rgba(34, 34, 34, 0.1);
+  border-radius: 8px;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
@@ -1826,6 +1826,10 @@ code.sc-inline-code {
   height: auto;
   margin: 0;
   box-shadow: none;
+}
+
+.sc-admin select.sc-filter-select:hover {
+  background-color: #e1e1e1;
 }
 
 .sc-admin select.sc-filter-select:focus {
@@ -1859,9 +1863,17 @@ code.sc-inline-code {
 .sc-comment-card {
   background: #fff;
   border-radius: 12px;
-  box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(34, 34, 34, 0.1);
   overflow: hidden;
   margin-top: 20px;
+  transition: box-shadow 0.15s ease;
+}
+
+.sc-comment-card:hover {
+  box-shadow:
+    inset 0 0 0 1px rgba(34, 34, 34, 0.1),
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -2px rgba(0, 0, 0, 0.1);
 }
 
 .sc-comment-header {
@@ -1878,11 +1890,11 @@ code.sc-inline-code {
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  background: #e1e1e1;
+  background: #f7f7f7;
   border-radius: 6px;
   font-size: 13px;
   font-weight: 500;
-  color: #7e7e7e;
+  color: #626262;
 }
 
 /* Comment priority badge - light colors like dashboard */
@@ -1902,23 +1914,23 @@ code.sc-inline-code {
 
 /* Priority colors matching dashboard (light backgrounds) */
 .sc-comment-priority.urgent {
-  background: #fef2f2;
-  color: #dc2626;
+  background: #ffeeee;
+  color: #ba2525;
 }
 
 .sc-comment-priority.high {
-  background: #fef2f2;
-  color: #f87171;
+  background: #ffeeee;
+  color: #d64545;
 }
 
 .sc-comment-priority.normal {
-  background: #eff6ff;
-  color: #60a5fa;
+  background: #dceefb;
+  color: #4098d7;
 }
 
 .sc-comment-priority.low {
   background: #f7f7f7;
-  color: #9e9e9e;
+  color: #7e7e7e;
 }
 
 /* Comment slug badge */
@@ -2117,9 +2129,9 @@ code.sc-inline-code {
   font-size: 12px;
   font-weight: 500;
   color: #515151;
-  background: #f0f0f1;
-  border: 1px solid #c3c4c7;
-  border-radius: 4px;
+  background: #f7f7f7;
+  border: 1px solid rgba(34, 34, 34, 0.1);
+  border-radius: 8px;
   text-decoration: none;
   cursor: pointer;
   line-height: 1.4;
@@ -2127,8 +2139,7 @@ code.sc-inline-code {
 }
 
 .sc-admin .sc-view-btn:hover {
-  background: #e2e2e3;
-  color: #1d2327;
+  background: #e1e1e1;
   text-decoration: none;
 }
 
@@ -2138,16 +2149,20 @@ code.sc-inline-code {
   font-size: 13px;
   font-weight: 500;
   color: #515151;
-  background: #f9fafb
+  background: #f7f7f7
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237e7e7e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 8px center;
-  border: 1px solid #f3f4f6;
-  border-radius: 6px;
+  border: 1px solid rgba(34, 34, 34, 0.1);
+  border-radius: 8px;
   box-shadow: none;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
   position: relative;
+}
+
+.sc-admin select.sc-status-select:hover {
+  background-color: #e1e1e1;
 }
 
 .sc-admin select.sc-status-select:focus {
@@ -2161,15 +2176,19 @@ code.sc-inline-code {
   font-size: 13px;
   font-weight: 500;
   color: #515151;
-  background: #f9fafb
+  background: #f7f7f7
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237e7e7e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 8px center;
-  border: 1px solid #f3f4f6;
-  border-radius: 6px;
+  border: 1px solid rgba(34, 34, 34, 0.1);
+  border-radius: 8px;
   box-shadow: none;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
+}
+
+.sc-admin select.sc-priority-select:hover {
+  background-color: #e1e1e1;
 }
 
 .sc-admin select.sc-priority-select:focus {
@@ -2533,8 +2552,8 @@ textarea.sc-reply-text::placeholder {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: #f7f7f7;
+  border: 1px solid rgba(34, 34, 34, 0.1);
   border-radius: 6px;
   font-size: 13px;
   color: #515151;

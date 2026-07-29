@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.9
+Stable tag: 1.0.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,6 +34,10 @@ Unlike complex enterprise tools, Simple Commenter is built for the reality of cl
 * **No browser extensions** – Works instantly in any browser
 * **No account required for clients** – Removes the biggest friction point
 * **Manage from WordPress** – View and reply to feedback without leaving your admin
+
+= Try It Before You Install =
+
+Want to see how it feels first? Paste any URL into our [free website feedback tool](https://www.simplecommenter.com/tools/free-website-feedback-tool) and start leaving pin comments right away. No signup, no install. It runs the same widget this plugin puts on your site, so what you try there is exactly what your clients get.
 
 = Key Features =
 
@@ -111,7 +115,7 @@ Simple Commenter focuses on simplicity that clients actually appreciate:
 
 = Is there a free trial? =
 
-Yes! Start with a 14-day free trial. No credit card required.
+Yes! Start with a 14-day free trial. No credit card required. And if you want to try the commenting experience before installing anything, use our [free website feedback tool](https://www.simplecommenter.com/tools/free-website-feedback-tool). Paste any URL and leave pin comments right in your browser.
 
 = Where is feedback stored? =
 
@@ -155,6 +159,9 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.10 =
+* Improved: Admin dashboard styling now matches the SimpleCommenter design system (unified grays, consistent buttons, dropdowns, and comment cards)
 
 = 1.0.9 =
 * Fix: Account owners whose WordPress email differs from their SimpleCommenter email were being signed in as a team member of their own account when clicking Open Dashboard
