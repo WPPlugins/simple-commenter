@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.12
+Stable tag: 1.0.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,9 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.13 =
+* Fix: Conditional loading now works on sites with page caching (LiteSpeed, WP Rocket, CDNs). The lightweight loader script is always included and the ?feedback=true check happens in the visitor's browser; the legacy ?simple-commenter=true link keeps working
 
 = 1.0.12 =
 * New: Guided onboarding wizard after creating an account from the plugin

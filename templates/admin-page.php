@@ -1079,9 +1079,9 @@ $simco_show_owner_verify = !empty($wp_user_is_admin)
                                 </label>
                             </div>
                             <p class="sc-access-option-desc">
-                                <?php esc_html_e('Only load widget when', 'simple-commenter'); ?>
-                                <code class="sc-inline-code">?simple-commenter=true</code>
-                                <?php esc_html_e('is in the URL.', 'simple-commenter'); ?>
+                                <?php esc_html_e('Only show the widget when', 'simple-commenter'); ?>
+                                <code class="sc-inline-code">?feedback=true</code>
+                                <?php esc_html_e('is in the URL. The check runs in the visitor\'s browser, so it works with page caching.', 'simple-commenter'); ?>
                             </p>
                         </div>
                     </div>

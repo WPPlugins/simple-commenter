@@ -84,11 +84,11 @@ class Simco_Script_Injector {
             return;
         }
 
-        // Check conditional loading setting
-        if ($this->should_skip_conditional_loading()) {
-            $this->log_skip('conditional_loading_enabled');
-            return;
-        }
+        // Conditional loading (?feedback=true gating) is deliberately NOT
+        // enforced here: page caches (LiteSpeed, WP Rocket, CDNs) serve HTML
+        // generated without the query param, so a server-side skip breaks the
+        // widget for cached visits. The ~3KB loader script always loads and
+        // performs the param check in the browser instead.
 
         // Skip loading entirely if current user's role is not enabled
         if (!$this->is_current_user_enabled()) {
@@ -400,37 +400,6 @@ class Simco_Script_Injector {
             esc_attr( $identifier_param ),
             esc_attr( $identifier )
         );
-    }
-
-    /**
-     * Check if we should skip loading due to conditional loading setting
-     *
-     * When conditionalLoading is enabled, only load when ?feedback=true
-     * (or the legacy alias ?simple-commenter=true) is in the URL
-     *
-     * @return bool True if we should skip loading
-     */
-    private function should_skip_conditional_loading() {
-        $domain_settings = $this->settings->get_domain_settings();
-
-        // Check if conditional loading is enabled
-        if (empty($domain_settings['conditionalLoading'])) {
-            return false;
-        }
-
-        // Check if feedback=true (or legacy simple-commenter=true) is in the URL
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only boolean check, no data processing
-        if ( isset( $_GET['feedback'] ) && 'true' === $_GET['feedback'] ) {
-            return false; // Don't skip - load the script
-        }
-
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only boolean check, no data processing
-        if ( isset( $_GET['simple-commenter'] ) && 'true' === $_GET['simple-commenter'] ) {
-            return false; // Don't skip - load the script
-        }
-
-        // Conditional loading enabled but param not present - skip loading
-        return true;
     }
 
     /**

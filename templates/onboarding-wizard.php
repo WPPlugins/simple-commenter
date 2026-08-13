@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
 
 $simco_onb_site_url = get_site_url();
 if (!empty($domain_settings['conditionalLoading'])) {
-    $simco_onb_site_url = add_query_arg('simple-commenter', 'true', $simco_onb_site_url);
+    $simco_onb_site_url = add_query_arg('feedback', 'true', $simco_onb_site_url);
 }
 $simco_onb_sync_is_solo = isset($trial['tier']) && strtolower($trial['tier']) === 'solo';
 ?>
