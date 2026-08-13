@@ -3224,3 +3224,91 @@ textarea.sc-reply-text::placeholder {
     flex: 0 0 calc(33.33% - 3px);
   }
 }
+
+/* ==========================================================================
+   Post-registration onboarding wizard
+   ========================================================================== */
+
+.sc-onboarding {
+  max-width: 640px;
+}
+
+.sc-onb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.sc-onb-progress {
+  display: flex;
+  gap: 8px;
+}
+
+.sc-onb-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e1e1e1;
+  transition: background 0.2s ease;
+}
+
+.sc-onb-dot.active {
+  background: #f7d070;
+}
+
+.sc-onb-dot.done {
+  background: #222222;
+}
+
+.sc-onb-skip {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #757575;
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 13px;
+}
+
+.sc-onb-skip:hover {
+  color: #222222;
+}
+
+.sc-onb-step > svg {
+  margin-bottom: 8px;
+}
+
+.sc-onb-step h2 {
+  margin-top: 0;
+}
+
+.sc-onb-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sc-onb-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-onb-actions .button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sc-onb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.sc-onboarding .sc-role-mapping-box {
+  margin-top: 16px;
+}

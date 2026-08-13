@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.10
+Stable tag: 1.0.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,10 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.12 =
+* New: Guided onboarding wizard after creating an account from the plugin
+* Fix: Conditional loading now recognizes the current ?feedback=true activation link; the legacy ?simple-commenter=true link keeps working
 
 = 1.0.10 =
 * Improved: Admin dashboard styling now matches the SimpleCommenter design system (unified grays, consistent buttons, dropdowns, and comment cards)

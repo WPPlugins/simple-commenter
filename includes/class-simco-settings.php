@@ -164,6 +164,9 @@ class Simco_Settings {
         delete_option('simco_account_info');
         delete_option('simco_enabled_roles');
         delete_option('simco_wp_users_only');
+        delete_option('simco_onboarding_pending');
+        delete_option('simco_onboarding_completed_at');
+        delete_option('simco_onboarding_result');
 
         // Clear caches
         delete_transient('simco_account_cache');
@@ -268,6 +271,36 @@ class Simco_Settings {
      */
     public function save_auto_sync_clients($enabled) {
         update_option('simco_auto_sync_clients', (bool) $enabled);
+    }
+
+    /**
+     * Check if post-registration onboarding is pending
+     *
+     * @return bool
+     */
+    public function is_onboarding_pending() {
+        return (bool) get_option('simco_onboarding_pending', false)
+            && !get_option('simco_onboarding_completed_at', 0);
+    }
+
+    /**
+     * Arm the onboarding wizard (called only at registration time)
+     */
+    public function arm_onboarding() {
+        update_option('simco_onboarding_pending', true);
+        delete_option('simco_onboarding_completed_at');
+        delete_option('simco_onboarding_result');
+    }
+
+    /**
+     * Mark onboarding as finished
+     *
+     * @param bool $skipped Whether the user skipped instead of completing
+     */
+    public function complete_onboarding($skipped = false) {
+        update_option('simco_onboarding_completed_at', time());
+        update_option('simco_onboarding_result', $skipped ? 'skipped' : 'completed');
+        delete_option('simco_onboarding_pending');
     }
 
     /**

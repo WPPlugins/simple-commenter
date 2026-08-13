@@ -143,6 +143,26 @@
                 SC.saveAccessPreference(mode);
             });
 
+            // Post-registration onboarding wizard
+            if ($('.sc-onboarding').length) {
+                $('.sc-onboarding .sc-onb-next').on('click', function() {
+                    SC.onbShowStep(SC.onbCurrentStep + 1);
+                });
+                $('.sc-onboarding .sc-onb-back').on('click', function() {
+                    SC.onbShowStep(SC.onbCurrentStep - 1);
+                });
+                $('#sc-onb-skip').on('click', this.onbSkip.bind(this));
+                $('#sc-onb-finish').on('click', this.onbFinish.bind(this));
+                $('#sc-onb-save-access').on('click', this.onbSaveAccess.bind(this));
+                $('#sc-onb-save-sync').on('click', this.onbSaveSync.bind(this));
+                $('#sc-onb-sync-all').on('click', this.onbSyncAll.bind(this));
+                $('#sc-onb-open-invite').on('click', this.onbOpenInvite.bind(this));
+                $('#sc-onb-open-dashboard').on('click', this.onbOpenDashboard.bind(this));
+                $('#sc-onb-auto-sync').on('change', function() {
+                    $('#sc-onb-sync-all-row').toggle($(this).is(':checked'));
+                }).trigger('change');
+            }
+
             // Change project
             $('#sc-change-project').on('click', this.handleChangeProject.bind(this));
 
@@ -1178,6 +1198,197 @@
                 },
                 error: function() {
                     location.reload();
+                }
+            });
+        },
+
+        /**
+         * Post-registration onboarding wizard
+         */
+        onbCurrentStep: 0,
+
+        onbShowStep: function(step) {
+            var total = $('.sc-onboarding .sc-onb-step').length;
+            step = Math.max(0, Math.min(step, total - 1));
+            this.onbCurrentStep = step;
+
+            $('.sc-onboarding .sc-onb-step').hide();
+            $('.sc-onboarding .sc-onb-step[data-onb-step="' + step + '"]').show();
+            $('.sc-onboarding .sc-onb-dot').removeClass('active done');
+            $('.sc-onboarding .sc-onb-dot').each(function() {
+                var i = parseInt($(this).data('onb-dot'), 10);
+                if (i < step) {
+                    $(this).addClass('done');
+                } else if (i === step) {
+                    $(this).addClass('active');
+                }
+            });
+        },
+
+        onbComplete: function(skipped) {
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: {
+                    action: 'simco_complete_onboarding',
+                    nonce: simcoAdmin.nonce,
+                    skipped: skipped ? 'true' : 'false'
+                },
+                complete: function() {
+                    location.reload();
+                }
+            });
+        },
+
+        onbSkip: function() {
+            this.onbComplete(true);
+        },
+
+        onbFinish: function() {
+            var $button = $('#sc-onb-finish');
+            $button.prop('disabled', true).text('Finishing...');
+            this.onbComplete(false);
+        },
+
+        onbSaveAccess: function() {
+            var $button = $('#sc-onb-save-access');
+            var originalText = $button.text();
+            var mode = $('input[name="wizardAccessMode"]:checked').val() || 'wp_users';
+
+            $button.prop('disabled', true).text('Saving...');
+
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: {
+                    action: 'simco_save_access_mode',
+                    nonce: simcoAdmin.nonce,
+                    accessMode: mode
+                },
+                success: function(response) {
+                    $button.prop('disabled', false).text(originalText);
+                    if (response.success) {
+                        SC.onbShowStep(SC.onbCurrentStep + 1);
+                    } else {
+                        SC.showError(response.data?.message || 'Failed to save access settings.');
+                    }
+                },
+                error: function() {
+                    SC.showError('Failed to save access settings.');
+                    $button.prop('disabled', false).text(originalText);
+                }
+            });
+        },
+
+        onbSaveSync: function() {
+            var $button = $('#sc-onb-save-sync');
+            var originalText = $button.text();
+            var $checkbox = $('#sc-onb-auto-sync');
+
+            // Solo plan: checkbox is disabled, nothing to save — just advance
+            if ($checkbox.is(':disabled')) {
+                SC.onbShowStep(SC.onbCurrentStep + 1);
+                return;
+            }
+
+            $button.prop('disabled', true).text('Saving...');
+
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: {
+                    action: 'simco_save_sync_settings',
+                    nonce: simcoAdmin.nonce,
+                    autoSync: $checkbox.is(':checked').toString()
+                },
+                success: function(response) {
+                    $button.prop('disabled', false).text(originalText);
+                    if (response.success) {
+                        SC.onbShowStep(SC.onbCurrentStep + 1);
+                    } else {
+                        SC.showError(response.data?.message || 'Failed to save sync settings.');
+                    }
+                },
+                error: function() {
+                    SC.showError('Failed to save sync settings.');
+                    $button.prop('disabled', false).text(originalText);
+                }
+            });
+        },
+
+        onbSyncAll: function() {
+            var $button = $('#sc-onb-sync-all');
+            var $status = $('#sc-onb-sync-status');
+            var originalText = $button.text();
+
+            $button.prop('disabled', true).text('Syncing...');
+            $status.text('').removeClass('success error');
+
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: {
+                    action: 'simco_sync_all_users',
+                    nonce: simcoAdmin.nonce
+                },
+                success: function(response) {
+                    if (response.success) {
+                        var data = response.data;
+                        var statusMsg = data.synced + ' synced';
+                        if (data.skipped > 0) {
+                            statusMsg += ', ' + data.skipped + ' skipped';
+                        }
+                        if (data.errors > 0) {
+                            statusMsg += ', ' + data.errors + ' errors';
+                        }
+                        $status.text(statusMsg).addClass(data.errors > 0 ? 'error' : 'success');
+                    } else {
+                        $status.text(response.data?.message || 'Sync failed').addClass('error');
+                    }
+                    $button.prop('disabled', false).text(originalText);
+                },
+                error: function() {
+                    $status.text('Sync failed').addClass('error');
+                    $button.prop('disabled', false).text(originalText);
+                }
+            });
+        },
+
+        onbOpenInvite: function() {
+            this.onbOpenDashboardLink($('#sc-onb-open-invite'), '/app/members');
+        },
+
+        onbOpenDashboard: function() {
+            this.onbOpenDashboardLink($('#sc-onb-open-dashboard'), null);
+        },
+
+        onbOpenDashboardLink: function($button, redirect) {
+            var originalHtml = $button.html();
+            var data = {
+                action: 'simco_get_login_link',
+                nonce: simcoAdmin.nonce
+            };
+            if (redirect) {
+                data.redirect = redirect;
+            }
+
+            $button.prop('disabled', true).text('Opening...');
+
+            $.ajax({
+                url: simcoAdmin.ajaxUrl,
+                method: 'POST',
+                data: data,
+                success: function(response) {
+                    if (response.success && response.data.url) {
+                        window.open(response.data.url, '_blank');
+                    } else {
+                        SC.showError(response.data?.message || 'Failed to get login link.');
+                    }
+                    $button.prop('disabled', false).html(originalHtml);
+                },
+                error: function() {
+                    SC.showError('Failed to get login link.');
+                    $button.prop('disabled', false).html(originalHtml);
                 }
             });
         },

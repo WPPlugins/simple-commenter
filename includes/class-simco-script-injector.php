@@ -405,7 +405,8 @@ class Simco_Script_Injector {
     /**
      * Check if we should skip loading due to conditional loading setting
      *
-     * When conditionalLoading is enabled, only load when ?simple-commenter=true is in the URL
+     * When conditionalLoading is enabled, only load when ?feedback=true
+     * (or the legacy alias ?simple-commenter=true) is in the URL
      *
      * @return bool True if we should skip loading
      */
@@ -417,7 +418,12 @@ class Simco_Script_Injector {
             return false;
         }
 
-        // Check if simple-commenter=true is in the URL
+        // Check if feedback=true (or legacy simple-commenter=true) is in the URL
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only boolean check, no data processing
+        if ( isset( $_GET['feedback'] ) && 'true' === $_GET['feedback'] ) {
+            return false; // Don't skip - load the script
+        }
+
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only boolean check, no data processing
         if ( isset( $_GET['simple-commenter'] ) && 'true' === $_GET['simple-commenter'] ) {
             return false; // Don't skip - load the script

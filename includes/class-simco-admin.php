@@ -58,6 +58,7 @@ class Simco_Admin {
         add_action('wp_ajax_simco_get_clients', array($this, 'ajax_get_clients'));
         add_action('wp_ajax_simco_add_client', array($this, 'ajax_add_client'));
         add_action('wp_ajax_simco_save_sync_settings', array($this, 'ajax_save_sync_settings'));
+        add_action('wp_ajax_simco_complete_onboarding', array($this, 'ajax_complete_onboarding'));
         add_action('wp_ajax_simco_save_admin_roles', array($this, 'ajax_save_admin_roles'));
         add_action('wp_ajax_simco_send_login_code', array($this, 'ajax_send_login_code'));
         add_action('wp_ajax_simco_verify_login_code', array($this, 'ajax_verify_login_code'));
@@ -236,6 +237,11 @@ class Simco_Admin {
         // Check if current user is synced to SimpleCommenter
         $wp_user_is_synced = (bool) get_transient('simco_synced_user_' . $wp_user->ID);
 
+        // Show post-registration onboarding wizard (armed only when an account
+        // was created from this plugin; never for existing/connected installs)
+        $show_onboarding = $connected && $can_manage && !empty($project_id)
+            && $this->settings->is_onboarding_pending();
+
         include SIMCO_PLUGIN_DIR . 'templates/admin-page.php';
     }
 
@@ -340,6 +346,9 @@ class Simco_Admin {
                 'active' => true,
             ));
         }
+
+        // New account: show the setup wizard on next page load
+        $this->settings->arm_onboarding();
 
         wp_send_json_success(array(
             'account' => $result['account'],
@@ -549,6 +558,13 @@ class Simco_Admin {
         // Check if user has SC management permission (based on admin_roles setting)
         $has_manage_permission = $this->settings->current_user_can_manage();
 
+        // Optional dashboard destination after magic login (whitelisted paths only)
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax_read()
+        $redirect = isset( $_POST['redirect'] ) ? sanitize_text_field( wp_unslash( $_POST['redirect'] ) ) : '';
+        if (!in_array($redirect, array('/app/members'), true)) {
+            $redirect = null;
+        }
+
         // Use the new wp-login endpoint with proper role mapping
         $result = $this->api->get_wp_login_link(
             $current_user->user_email,
@@ -557,7 +573,7 @@ class Simco_Admin {
             $is_wp_admin,
             $has_manage_permission,
             $domain_id,
-            null,
+            $redirect,
             $current_user->ID
         );
 
@@ -866,6 +882,20 @@ class Simco_Admin {
     }
 
     /**
+     * AJAX: Mark the post-registration onboarding wizard as finished
+     */
+    public function ajax_complete_onboarding() {
+        $this->verify_ajax();
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
+        $skipped = isset( $_POST['skipped'] ) && 'true' === $_POST['skipped'];
+
+        $this->settings->complete_onboarding($skipped);
+
+        wp_send_json_success();
+    }
+
+    /**
      * AJAX: Save admin roles (who can manage/disconnect)
      */
     public function ajax_save_admin_roles() {
@@ -1010,6 +1040,9 @@ class Simco_Admin {
                 'active' => true,
             ));
         }
+
+        // New account: show the setup wizard on next page load
+        $this->settings->arm_onboarding();
 
         wp_send_json_success(array(
             'account' => $result['account'],

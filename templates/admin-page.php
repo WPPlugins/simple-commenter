@@ -589,6 +589,11 @@ $simco_show_owner_verify = !empty($wp_user_is_admin)
             </div>
             <?php endif; ?>
 
+            <?php if (!empty($show_onboarding)): ?>
+                <!-- Post-registration onboarding wizard (replaces settings card until completed/skipped) -->
+                <?php include SIMCO_PLUGIN_DIR . 'templates/onboarding-wizard.php'; ?>
+            <?php else: ?>
+
             <!-- Settings Tabs -->
             <div class="sc-card sc-settings-card">
                 <div class="sc-settings-tabs">
@@ -1235,6 +1240,7 @@ $simco_show_owner_verify = !empty($wp_user_is_admin)
                 </div>
                 <?php endif; ?><!-- end $can_manage -->
             </div>
+            <?php endif; ?><!-- end $show_onboarding else -->
         <?php endif; ?>
 
     <?php endif; ?>
