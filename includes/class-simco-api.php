@@ -485,6 +485,8 @@ class Simco_API {
             'status' => $status,
             'limit' => $limit,
             'offset' => $offset,
+            // Element data feeds the dev brief facts row (selector)
+            'include' => 'element',
         )));
         return $this->request('/external/comments?' . $query, 'GET');
     }

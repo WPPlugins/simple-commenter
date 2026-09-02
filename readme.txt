@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.13
+Stable tag: 1.0.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,12 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 1.0.15 =
+* New: bold, code and bullet lists in comment text are rendered in the feedback list
+
+= 1.0.14 =
+* New: Dev briefs. Comments in the plugin's feedback list now show the AI-written developer brief (title, summary, likely fix) once it has been written
 
 = 1.0.13 =
 * Fix: Conditional loading now works on sites with page caching (LiteSpeed, WP Rocket, CDNs). The lightweight loader script is always included and the ?feedback=true check happens in the visitor's browser; the legacy ?simple-commenter=true link keeps working

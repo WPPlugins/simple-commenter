@@ -2493,7 +2493,41 @@
             if (comment.title) {
                 html += '<h4 class="sc-comment-title">' + this.escapeHtml(comment.title) + '</h4>';
             }
-            html += '<p class="sc-comment-text">' + this.escapeHtml(comment.text || '') + '</p>';
+            html += '<p class="sc-comment-text">' + this.renderMarkdownLite(comment.text || '') + '</p>';
+
+            // Dev brief (AI-written, owner/team only; the API omits it otherwise).
+            // Same shape as the widget and dashboard: a "Dev brief" toggle, then
+            // a panel with the "written by AI" eyebrow, title, summary, fix, facts.
+            if (comment.brief && comment.brief.status === 'ready' && comment.brief.title) {
+                const b = comment.brief;
+                const facts = [];
+                if (comment.element && comment.element.fingerprint) {
+                    const fp = comment.element.fingerprint;
+                    const cls = (fp.stableClassName || fp.className || '').trim().split(/\s+/)[0];
+                    if (fp.id) facts.push('#' + fp.id);
+                    else if (fp.tagName) facts.push(cls ? fp.tagName + '.' + cls : fp.tagName);
+                }
+                if (comment.metadata && comment.metadata.viewport) facts.push(comment.metadata.viewport);
+                if (comment.metadata && comment.metadata.browser) facts.push(comment.metadata.browser);
+                if (comment.slug) facts.push(comment.slug);
+
+                html += '<div class="sc-comment-brief">';
+                html += '<button type="button" class="sc-toggle-brief" aria-expanded="false">Dev brief <span class="sc-toggle-brief-chevron">&#8964;</span></button>';
+                html += '<div class="sc-brief-panel" style="display:none;">';
+                html += '<div class="sc-brief-eyebrow">&#10022; Written by AI</div>';
+                html += '<strong class="sc-brief-title">' + this.escapeHtml(b.title) + '</strong>';
+                html += '<p class="sc-brief-summary">' + this.escapeHtml(b.summary || '') + '</p>';
+                if (b.suggestedFix) {
+                    html += '<p class="sc-brief-fix"><span class="sc-brief-fix-label">Likely fix:</span> ' + this.escapeHtml(b.suggestedFix) + '</p>';
+                }
+                if (facts.length) {
+                    html += '<div class="sc-brief-facts">' + facts.map(function(f) {
+                        return '<span>' + SC.escapeHtml(f) + '</span>';
+                    }).join('') + '</div>';
+                }
+                html += '</div>';
+                html += '</div>';
+            }
 
             // Screenshot inside content
             if (comment.screenshot && comment.screenshot.url) {
@@ -2596,7 +2630,7 @@
             html += '<span class="sc-reply-author">' + this.escapeHtml(reply.author?.name || 'Unknown') + '</span>';
             html += '<span class="sc-reply-date">' + dateStr + '</span>';
             html += '</div>';
-            html += '<p class="sc-reply-text">' + this.escapeHtml(reply.text || '') + '</p>';
+            html += '<p class="sc-reply-text">' + this.renderMarkdownLite(reply.text || '') + '</p>';
 
             if (reply.attachments && reply.attachments.length > 0) {
                 html += '<div class="sc-reply-attachments">';
@@ -2633,6 +2667,14 @@
             // Toggle replies
             $('.sc-toggle-replies').off('click').on('click', function() {
                 $(this).siblings('.sc-replies-list').slideToggle(200);
+            });
+
+            // Toggle dev brief
+            $('.sc-toggle-brief').off('click').on('click', function() {
+                const $btn = $(this);
+                const open = $btn.attr('aria-expanded') === 'true';
+                $btn.attr('aria-expanded', open ? 'false' : 'true');
+                $btn.siblings('.sc-brief-panel').slideToggle(200);
             });
 
             // Submit reply
@@ -2821,6 +2863,48 @@
             } else {
                 $('#sc-comments-pagination').hide();
             }
+        },
+
+        /**
+         * Markdown Lite: escape HTML, then `code` -> <code>, **bold** -> <strong>,
+         * lines starting with "- " -> <ul><li>, other line breaks -> <br>
+         */
+        renderMarkdownLite: function(text) {
+            const inline = function(segment) {
+                const parts = segment.split(/`([^`\n]+)`/g);
+                let out = '';
+                for (let i = 0; i < parts.length; i++) {
+                    if (i % 2 === 1) {
+                        out += '<code>' + parts[i] + '</code>';
+                    } else {
+                        out += parts[i].replace(/\*\*([^*\n](?:[^*\n]|\*(?!\*))*?)\*\*/g, '<strong>$1</strong>');
+                    }
+                }
+                return out;
+            };
+            const lines = this.escapeHtml(text || '').split('\n');
+            let html = '';
+            let list = null;
+            let prevWasLine = false;
+            for (let i = 0; i < lines.length; i++) {
+                const m = lines[i].match(/^- (.*)$/);
+                if (m) {
+                    if (list === null) list = [];
+                    list.push('<li>' + inline(m[1]) + '</li>');
+                    prevWasLine = false;
+                    continue;
+                }
+                if (list !== null) {
+                    html += '<ul>' + list.join('') + '</ul>';
+                    list = null;
+                } else if (prevWasLine) {
+                    html += '<br>';
+                }
+                html += inline(lines[i]);
+                prevWasLine = true;
+            }
+            if (list !== null) html += '<ul>' + list.join('') + '</ul>';
+            return html;
         },
 
         /**

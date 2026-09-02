@@ -1988,8 +1988,106 @@ code.sc-inline-code {
   word-break: break-word;
 }
 
+/* Dev brief: AI-written developer summary. A quiet toggle like the widget's,
+   then a gray panel with the "written by AI" eyebrow. */
+.sc-comment-brief {
+    margin: 8px 0 12px;
+}
+
+.sc-toggle-brief {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font-size: 13px;
+    color: #9ca3af;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.sc-toggle-brief:hover {
+    color: #6b7280;
+}
+
+.sc-toggle-brief-chevron {
+    display: inline-block;
+    line-height: 1;
+    transition: transform 0.15s ease;
+}
+
+.sc-toggle-brief[aria-expanded="true"] .sc-toggle-brief-chevron {
+    transform: rotate(180deg);
+}
+
+.sc-brief-panel {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(249, 250, 251, 0.6);
+    box-shadow: inset 0 0 0 1px rgba(17, 24, 39, 0.05);
+}
+
+.sc-brief-eyebrow {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #9ca3af;
+    margin-bottom: 4px;
+}
+
+.sc-brief-title {
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #111827;
+}
+
+.sc-brief-summary,
+.sc-brief-fix {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #4b5563;
+}
+
+.sc-brief-fix-label {
+    color: #6b7280;
+}
+
+.sc-brief-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 8px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px;
+    color: #9ca3af;
+}
+
 .sc-comment-text:last-child {
   margin-bottom: 0;
+}
+
+/* Markdown Lite in comment and reply text */
+.sc-comment-text code,
+.sc-reply-text code {
+  font-family: ui-monospace, Menlo, monospace;
+  background: #f3f4f6;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.sc-comment-text strong,
+.sc-reply-text strong {
+  font-weight: 600;
+}
+
+.sc-comment-text ul,
+.sc-reply-text ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
 }
 
 /* Screenshot */
