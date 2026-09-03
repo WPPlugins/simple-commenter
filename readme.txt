@@ -2,9 +2,9 @@
 Contributors: kaaberma
 Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.15
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -150,6 +150,10 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 * [Terms of Service](https://www.simplecommenter.com/terms-conditions)
 * [Privacy Policy](https://www.simplecommenter.com/privacy)
 
+== Source code ==
+
+The admin app is built from human-readable source shipped in the plugin under `src/admin/` (React on WordPress's bundled wp.element). Build with esbuild: `node scripts/build-wp-admin.mjs` from the Simple Commenter web repository, which writes `assets/js/admin.js`.
+
 == Screenshots ==
 
 1. Feedback widget on a live website
@@ -159,6 +163,18 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 5. Team and client management
 
 == Changelog ==
+
+= 2.0.0 =
+* New: The plugin admin is rebuilt from the ground up in the Simple Commenter design. One menu with Feedback, Widget, Access, People and Account pages instead of a single tabbed screen
+* New: Feedback inbox with the dashboard's comment card, a board view, search, sorting, page, priority and tag filters, and a per-user "new since your last visit" marker
+* New: Tags, team-only comments, archive and restore, screenshot lightbox and attachment previews, all from WordPress
+* New: Logged-in WordPress users are signed in to the widget automatically. WordPress vouches for them with a signed hash (identity verification), so admins and team members keep their role and clients never see a login
+* New: Access is two questions, who sees the widget and who can leave feedback, with a plain-language preview of the result
+* New: Widget page with light and dark appearance, ten presets, custom colors, position, feature toggles and email digests, all autosaved
+* New: Settings autosave with a Saving / Saved / Retry chip. No more Save buttons
+* New: WordPress dashboard widget with status counts and the latest feedback, admin bar item and Settings / Docs links on the Plugins screen
+* Improved: Connect, choose project and the setup wizard redesigned as a first-run flow
+* Improved: Tested with WordPress 7.1
 
 = 1.0.15 =
 * New: bold, code and bullet lists in comment text are rendered in the feedback list
@@ -225,6 +241,9 @@ This plugin connects to SimpleCommenter.com (https://www.simplecommenter.com) to
 * Integration with Trello, Slack, webhooks
 
 == Upgrade Notice ==
+
+= 2.0.0 =
+A new admin from the ground up: feedback inbox with board view, tags and search, a Widget page, and automatic sign-in for logged-in WordPress users. Your connection and project carry over, no reconnect needed.
 
 = 1.0.5 =
 Fixes settings sync between WordPress and the web dashboard. Conditional loading and access settings now work correctly.

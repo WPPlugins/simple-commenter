@@ -262,8 +262,33 @@ class Simco_Script_Injector {
 
         $script = 'window.simpleCommenterUser = ' . wp_json_encode($user_info) . ';';
 
-        // Get client token for auto-login (if auto-sync is enabled)
-        if ($this->settings->get_auto_sync_clients() && !empty($domain_id)) {
+        // Preferred path: JS API identity verification. WordPress vouches for
+        // the logged-in user with an HMAC over "externalId:email" using the
+        // project secret (same contract as any other backend, see
+        // /docs/js-api/identity-verification). No API call per page view, and
+        // owners and team members keep their real role.
+        if ($this->settings->has_js_api_identity() && !empty($domain_id)) {
+            $js = $this->settings->get_js_api();
+            $email = trim($user->user_email);
+            $external_id = 'wp-user-' . intval($user->ID);
+            $identity = array(
+                'user' => array(
+                    'email' => $email,
+                    'name' => $user->display_name,
+                    'externalId' => $external_id,
+                ),
+                'userHash' => hash_hmac('sha256', $external_id . ':' . $email, $js['secret']),
+            );
+            $script .= 'window.simpleCommenterSettings = Object.assign(window.simpleCommenterSettings || {}, '
+                . wp_json_encode($identity) . ');';
+            return $script;
+        }
+
+        // Legacy path (no JS API secret yet, or free plan): fetch a client
+        // token server-side and place it in localStorage before the widget loads.
+        $auto_login = $this->settings->get_auto_sync_clients()
+            || $this->settings->get_comment_mode() === 'wpauto';
+        if ($auto_login && !empty($domain_id)) {
             $token_data = $this->get_cached_client_token($user->user_email, $domain_id);
 
             if ($token_data && isset($token_data['token'])) {
@@ -434,6 +459,19 @@ class Simco_Script_Injector {
                 $this->settings->get_project_id(),
                 $fresh_settings
             );
+        }
+
+        // Keep the identity secret current (dashboard rotations have a 24h grace).
+        // If the project somehow lost its secret, ask for a new one right away
+        // rather than signing users with a key the API no longer knows.
+        if ($this->settings->get_comment_mode() === 'wpauto') {
+            $js = $this->api->get_js_api($domain_id);
+            if (!isset($js['error']) && empty($js['secret'])) {
+                $js = $this->api->enable_js_api($domain_id);
+            }
+            if (!isset($js['error'])) {
+                $this->settings->save_js_api($js);
+            }
         }
     }
 }

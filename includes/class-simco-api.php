@@ -84,7 +84,7 @@ class Simco_API {
         // Handle error responses
         if ($response_code >= 400) {
             return array(
-                'error' => isset($data['error']) ? $data['error'] : (isset($data['message']) ? $data['message'] : 'API request failed'),
+                'error' => isset($data['error']) ? $data['error'] : (isset($data['message']) ? $data['message'] : 'Simple Commenter API returned HTTP ' . intval($response_code)),
                 'code' => $response_code,
             );
         }
@@ -364,6 +364,32 @@ class Simco_API {
     }
 
     /**
+     * Get team members with their assignment on a project
+     *
+     * @param string $domain_id Domain ID (adds an `assigned` flag per member)
+     * @return array Members list
+     */
+    public function get_members_for_domain($domain_id) {
+        return $this->request('/external/members?domainId=' . urlencode($domain_id), 'GET');
+    }
+
+    /**
+     * Assign or unassign a team member on a project
+     *
+     * @param string $member_id Member ID
+     * @param string $domain_id Domain ID
+     * @param bool $assigned Whether the member should be on the project
+     * @return array Response
+     */
+    public function assign_member($member_id, $domain_id, $assigned) {
+        return $this->request('/external/members', 'PUT', array(
+            'memberId' => $member_id,
+            'domainId' => $domain_id,
+            'assigned' => (bool) $assigned,
+        ));
+    }
+
+    /**
      * Remove a team member
      *
      * @param string $member_id Member ID
@@ -384,6 +410,57 @@ class Simco_API {
         return $this->request('/external/client-token', 'POST', array(
             'domainId' => $domain_id,
             'email' => $email,
+        ));
+    }
+
+    /**
+     * Personal per-project mute for a WordPress user (owner or team member)
+     *
+     * @param string $domain_id Domain ID
+     * @param string $email WordPress user email
+     * @return array { kind: owner|member|none, optin, muted } or { error }
+     */
+    public function get_personal_notifications($domain_id, $email) {
+        $query = http_build_query(array('domainId' => $domain_id, 'email' => $email));
+        return $this->request('/external/notifications?' . $query, 'GET');
+    }
+
+    /**
+     * @param string $domain_id Domain ID
+     * @param string $email WordPress user email
+     * @param bool $muted True to stop emails about this project for that person
+     * @return array Same shape as get_personal_notifications(), or { error }
+     */
+    public function set_personal_notifications($domain_id, $email, $muted) {
+        return $this->request('/external/notifications', 'POST', array(
+            'domainId' => $domain_id,
+            'email' => $email,
+            'muted' => (bool) $muted,
+        ));
+    }
+
+    /**
+     * Read the project's JS API state (enabled flags + identity secret)
+     *
+     * @param string $domain_id Domain ID
+     * @return array { enabled, autoCreateClients, secret, ... } or { error }
+     */
+    public function get_js_api($domain_id) {
+        return $this->request('/external/js-api?domainId=' . urlencode($domain_id), 'GET');
+    }
+
+    /**
+     * Enable the JS API for the project and make sure it has a secret.
+     * Used when Access is set to "WordPress users, automatically".
+     *
+     * @param string $domain_id Domain ID
+     * @return array Same shape as get_js_api(), or { error, code }
+     */
+    public function enable_js_api($domain_id) {
+        return $this->request('/external/js-api', 'POST', array(
+            'domainId' => $domain_id,
+            'enabled' => true,
+            'autoCreateClients' => true,
         ));
     }
 
@@ -479,39 +556,82 @@ class Simco_API {
      * @param int $offset Pagination offset
      * @return array Comments data
      */
-    public function get_comments($domain_id, $status = '', $limit = 50, $offset = 0) {
-        $query = http_build_query(array_filter(array(
+    public function get_comments($domain_id, $status = '', $limit = 50, $offset = 0, $filters = array()) {
+        $params = array(
             'domainId' => $domain_id,
             'status' => $status,
             'limit' => $limit,
             'offset' => $offset,
             // Element data feeds the dev brief facts row (selector)
-            'include' => 'element',
-        )));
+            'include' => 'element,metadata_full',
+        );
+        foreach (array('search', 'tags', 'priority', 'slug') as $key) {
+            if (!empty($filters[$key])) {
+                $params[$key] = $filters[$key];
+            }
+        }
+        if (!empty($filters['archived'])) {
+            $params['archived'] = 'true';
+        }
+        $query = http_build_query(array_filter($params, function ($v) {
+            return $v !== '' && $v !== null;
+        }));
         return $this->request('/external/comments?' . $query, 'GET');
     }
 
     /**
-     * Update comment status or priority
+     * Update a comment: status, priority, visibility, tags, or archive state
      *
      * @param string $domain_id Domain ID
      * @param string $comment_id Comment ID
-     * @param string $status New status (optional)
-     * @param string $priority New priority (optional)
+     * @param array $changes Any of status, priority, visibility, tags (array), archived (bool)
      * @return array Response
      */
-    public function update_comment($domain_id, $comment_id, $status = null, $priority = null) {
+    public function update_comment($domain_id, $comment_id, $changes = array()) {
         $data = array(
             'domainId' => $domain_id,
             'commentId' => $comment_id,
         );
-        if ($status) {
-            $data['status'] = $status;
+        foreach (array('status', 'priority', 'visibility') as $key) {
+            if (!empty($changes[$key])) {
+                $data[$key] = $changes[$key];
+            }
         }
-        if ($priority) {
-            $data['priority'] = $priority;
+        if (isset($changes['tags']) && is_array($changes['tags'])) {
+            $data['tags'] = array_values($changes['tags']);
+        }
+        if (isset($changes['archived'])) {
+            $data['archived'] = (bool) $changes['archived'];
         }
         return $this->request('/external/comments/update', 'POST', $data);
+    }
+
+    /**
+     * Remove a client from a domain
+     *
+     * @param string $domain_id Domain ID
+     * @param string $client_id Client ID
+     * @return array Response
+     */
+    public function remove_client($domain_id, $client_id) {
+        $query = http_build_query(array('domainId' => $domain_id, 'clientId' => $client_id));
+        return $this->request('/external/clients?' . $query, 'DELETE');
+    }
+
+    /**
+     * Approve or un-approve a client on a domain
+     *
+     * @param string $domain_id Domain ID
+     * @param string $client_id Client ID
+     * @param bool $approved Approval state
+     * @return array Response
+     */
+    public function update_client($domain_id, $client_id, $approved) {
+        return $this->request('/external/clients', 'PUT', array(
+            'domainId' => $domain_id,
+            'clientId' => $client_id,
+            'approved' => (bool) $approved,
+        ));
     }
 
     /**

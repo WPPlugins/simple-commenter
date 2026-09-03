@@ -151,6 +151,7 @@ class Simco_Settings {
         delete_option('simco_domain_id');
         delete_option('simco_project_id');
         delete_option('simco_settings');
+        delete_option('simco_js_api');
     }
 
     /**
@@ -167,6 +168,8 @@ class Simco_Settings {
         delete_option('simco_onboarding_pending');
         delete_option('simco_onboarding_completed_at');
         delete_option('simco_onboarding_result');
+        delete_option('simco_comment_mode');
+        delete_option('simco_js_api');
 
         // Clear caches
         delete_transient('simco_account_cache');
@@ -360,21 +363,116 @@ class Simco_Settings {
     }
 
     /**
-     * Get last seen comment count (for "todo" status)
+     * Per-user "seen" cursor for the Feedback inbox (v2). Comments dated after
+     * this timestamp count as unseen for that WordPress user.
      *
-     * @return int
+     * @param int $user_id WordPress user ID
+     * @return int Unix timestamp (0 = never marked)
      */
-    public function get_last_seen_todo_count() {
-        return (int) get_option('simco_last_seen_todo_count', 0);
+    public function get_seen_at($user_id) {
+        return (int) get_user_meta($user_id, 'simco_seen_at', true);
     }
 
     /**
-     * Save last seen comment count (for "todo" status)
-     *
-     * @param int $count Comment count
+     * @param int $user_id WordPress user ID
+     * @param int $timestamp Unix timestamp
      */
-    public function save_last_seen_todo_count($count) {
-        update_option('simco_last_seen_todo_count', (int) $count);
+    public function save_seen_at($user_id, $timestamp) {
+        update_user_meta($user_id, 'simco_seen_at', (int) $timestamp);
+        delete_transient('simco_unseen_count_' . $user_id);
+    }
+
+    /**
+     * Who sees the widget (v2 Access model, question 1).
+     * Derived from the WordPress-only gate and the project's conditional loading.
+     *
+     * @return string everyone | link | wp
+     */
+    public function get_visibility_mode() {
+        if ($this->get_wp_users_only()) {
+            return 'wp';
+        }
+        $settings = $this->get_domain_settings();
+        if (!empty($settings['conditionalLoading'])) {
+            return 'link';
+        }
+        return 'everyone';
+    }
+
+    /**
+     * Who can leave feedback (v2 Access model, question 2).
+     * Stored explicitly once saved from v2; derived from v1 settings otherwise.
+     *
+     * @return string guest | signedin | wpauto
+     */
+    public function get_comment_mode() {
+        $stored = get_option('simco_comment_mode', '');
+        if (in_array($stored, array('guest', 'signedin', 'wpauto'), true)) {
+            return $stored;
+        }
+        $settings = $this->get_domain_settings();
+        if (!empty($settings['tokenAccess'])) {
+            return 'signedin';
+        }
+        if ($this->get_wp_users_only()) {
+            return 'wpauto';
+        }
+        return 'guest';
+    }
+
+    /**
+     * @param string $mode guest | signedin | wpauto
+     */
+    public function save_comment_mode($mode) {
+        update_option('simco_comment_mode', $mode);
+    }
+
+    /**
+     * JS API identity state for the bound project (v2 "WordPress users,
+     * automatically"). Holds the project secret used to sign the logged-in
+     * WordPress user for the widget, or the reason it could not be enabled.
+     *
+     * @return array { enabled: bool, secret: string, autoCreateClients: bool, fetchedAt: int, reason: string }
+     */
+    public function get_js_api() {
+        $stored = get_option('simco_js_api', array());
+        return is_array($stored) ? $stored : array();
+    }
+
+    /**
+     * @param array $data Response of the /external/js-api endpoint
+     */
+    public function save_js_api($data) {
+        update_option('simco_js_api', array(
+            'enabled' => !empty($data['enabled']),
+            'secret' => isset($data['secret']) ? (string) $data['secret'] : '',
+            'autoCreateClients' => !isset($data['autoCreateClients']) || $data['autoCreateClients'],
+            'fetchedAt' => time(),
+            'reason' => '',
+        ));
+    }
+
+    /**
+     * Remember why identity could not be turned on (free plan, API error)
+     *
+     * @param string $reason Human readable reason
+     */
+    public function save_js_api_reason($reason) {
+        $current = $this->get_js_api();
+        $current['enabled'] = false;
+        $current['reason'] = (string) $reason;
+        $current['fetchedAt'] = time();
+        update_option('simco_js_api', $current);
+    }
+
+    /**
+     * True when the widget can sign WordPress users in through the JS API
+     *
+     * @return bool
+     */
+    public function has_js_api_identity() {
+        $js = $this->get_js_api();
+        return !empty($js['enabled']) && !empty($js['secret']);
     }
 
     /**

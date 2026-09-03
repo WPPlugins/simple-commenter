@@ -3,7 +3,7 @@
  * Plugin Name: Simple Commenter - Website Feedback tool
  * Plugin URI: https://simplecommenter.com
  * Description: The website feedback tool your clients will actually use. Collect visual feedback with screenshots, annotations, and file uploads—directly on your WordPress site.
- * Version: 1.0.15
+ * Version: 2.0.0
  * Author: Simple Commenter
  * Author URI: https://ander.ee
  * License: GPL v2 or later
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('SIMCO_VERSION', '1.0.15');
+define('SIMCO_VERSION', '2.0.0');
 define('SIMCO_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('SIMCO_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('SIMCO_API_BASE', 'https://www.simplecommenter.com/api');
@@ -166,12 +166,16 @@ function simco_uninstall() {
     delete_option('simco_onboarding_pending');
     delete_option('simco_onboarding_completed_at');
     delete_option('simco_onboarding_result');
+    delete_option('simco_comment_mode');
+    delete_option('simco_js_api');
+    delete_option('simco_last_sync_at');
 
     // Clear transients
     delete_transient('simco_account_cache');
     delete_transient('simco_domains_cache');
 
-    // Remove per-user meta for owner verification
+    // Remove per-user meta for owner verification and inbox seen cursor
     delete_metadata('user', 0, 'simco_owner_verified', '', true);
     delete_metadata('user', 0, 'simco_owner_verified_at', '', true);
+    delete_metadata('user', 0, 'simco_seen_at', '', true);
 }
