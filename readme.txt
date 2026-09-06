@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,11 @@ The admin app is built from human-readable source shipped in the plugin under `s
 5. Team and client management
 
 == Changelog ==
+
+= 2.1.0 =
+* New: Comments carry the JavaScript errors from the visitor's page. The widget saves the last 10 console errors, uncaught exceptions and unhandled promise rejections that happened before the comment was left, and the Feedback inbox shows them under Technical info with the script, line and time since page load
+* New: The dev brief reads those errors and, for "the button does nothing" reports, names the error behind it with file and line
+* Improved: Query strings and anything that looks like a key or email are removed from captured errors before they leave the page. Errors are shown to your team only, never to clients
 
 = 2.0.0 =
 * New: The plugin admin is rebuilt from the ground up in the Simple Commenter design. One menu with Feedback, Widget, Access, People and Account pages instead of a single tabbed screen

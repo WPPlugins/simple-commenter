@@ -638,7 +638,8 @@ function CommentCard({ comment: c, statuses, statusMap, tags, flags, unseen, arc
         {brief || briefPending ? (
           <button type="button" className="sc-brief-toggle" onClick={() => setBriefOpen(!briefOpen)}>
             <span className={cx("sc-chevron", briefOpen && "sc-chevron-open")}><Icon name="chevronDown" size={13} stroke={2} /></span>
-            Dev brief
+            <span className="sc-brief-spark"><Icon name="sparkle" size={13} stroke={1.8} /></span>
+            <span className="sc-brief-eyebrow-text">Dev brief</span>
           </button>
         ) : (
           <span className="sc-mono sc-comment-slug" title="Page">{c.slug}</span>
@@ -688,6 +689,19 @@ function CommentCard({ comment: c, statuses, statusMap, tags, flags, unseen, arc
           <span className="sc-muted">Language</span><span>{meta.language || "—"}</span>
           <span className="sc-muted">Timezone</span><span>{meta.timezone || "—"}</span>
           <span className="sc-muted">Element</span><span className="sc-mono">{selector || (c.element && c.element.xpath) || "—"}</span>
+          {Array.isArray(meta.consoleErrors) && meta.consoleErrors.length > 0 && (
+            <>
+              <span className="sc-muted">Console errors</span>
+              <span className="sc-errors">
+                {meta.consoleErrors.map((e, i) => (
+                  <span key={i} className="sc-mono sc-error-line">
+                    {formatErrorOffset(e.at)} {e.message}
+                    {e.source ? " (" + shortSource(e.source) + (e.line ? ":" + e.line : "") + ")" : ""}
+                  </span>
+                ))}
+              </span>
+            </>
+          )}
         </div>
       )}
 
@@ -835,6 +849,19 @@ function formatSize(bytes) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+// "+4.2s" offset since page load for a captured console error
+function formatErrorOffset(ms) {
+  const n = typeof ms === "number" && ms >= 0 ? ms : 0;
+  return n < 1000 ? "+" + n + "ms" : "+" + (n / 1000).toFixed(1) + "s";
+}
+
+// Script filename without the origin
+function shortSource(source) {
+  if (!source) return "";
+  const parts = String(source).split("?")[0].split("/").filter(Boolean);
+  return parts[parts.length - 1] || String(source);
 }
 
 function elementSelector(c) {
