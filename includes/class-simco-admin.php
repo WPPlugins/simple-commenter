@@ -469,6 +469,36 @@ class Simco_Admin {
     }
 
     /**
+     * Validate a submitted address, returning '' when it is not usable.
+     *
+     * sanitize_email() strips rather than reports: "chad@bybrim well.com"
+     * comes back as "chad@bybrimwell.com", a different person, and an address
+     * with no dot comes back empty, which the caller reported as the
+     * misleading "Email is required". Anything sanitizing changed is a typo
+     * the person needs to see.
+     *
+     * @param string $raw_email Unslashed, trimmed address as submitted
+     * @return string Valid address, or '' when it must be rejected
+     */
+    private function validated_email($raw_email) {
+        if ('' === $raw_email) {
+            return '';
+        }
+
+        $sanitized = sanitize_email($raw_email);
+
+        if ('' === $sanitized || !is_email($sanitized)) {
+            return '';
+        }
+
+        if (strtolower($sanitized) !== strtolower($raw_email)) {
+            return '';
+        }
+
+        return $sanitized;
+    }
+
+    /**
      * Role facts for the current WordPress user, used by dashboard login and sync
      */
     private function current_user_role_facts() {
@@ -746,7 +776,7 @@ class Simco_Admin {
 
         if (isset($result['error'])) {
             $message = $result['error'];
-            if (isset($result['code']) && $result['code'] === 'MEMBER_LIMIT_REACHED') {
+            if (isset($result['api_code']) && $result['api_code'] === 'MEMBER_LIMIT_REACHED') {
                 $message = 'Team member limit reached. Please ask the account owner to upgrade or remove an existing member.';
             }
             wp_send_json_error(array('message' => $message));
@@ -888,7 +918,11 @@ class Simco_Admin {
         }
 
         if ($reg_mode !== '') {
-            if (!in_array($reg_mode, array('open', 'closed', 'request'), true)) {
+            // "closed" is the 2.0.x name for invite-only; the API only accepts "invite".
+            if ($reg_mode === 'closed') {
+                $reg_mode = 'invite';
+            }
+            if (!in_array($reg_mode, array('open', 'invite', 'request'), true)) {
                 wp_send_json_error(array('message' => 'Invalid registration mode'));
             }
             $domain_updates['clientAccess'] = $reg_mode;
@@ -1014,13 +1048,16 @@ class Simco_Admin {
         $this->verify_ajax();
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
-        $email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+        $raw_email = isset( $_POST['email'] ) ? trim( wp_unslash( $_POST['email'] ) ) : '';
         $name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
         $role = isset( $_POST['role'] ) ? sanitize_text_field( wp_unslash( $_POST['role'] ) ) : 'team';
         // phpcs:enable WordPress.Security.NonceVerification.Missing
 
-        if (empty($email)) {
-            wp_send_json_error(array('message' => 'Email is required'));
+        $email = $this->validated_email($raw_email);
+
+        if ('' === $email) {
+            wp_send_json_error(array('message' => 'Please enter a valid email address'));
+            return;
         }
 
         $result = $this->api->add_member($email, $name, $role);
@@ -1116,12 +1153,14 @@ class Simco_Admin {
         }
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
-        $email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+        $raw_email = isset( $_POST['email'] ) ? trim( wp_unslash( $_POST['email'] ) ) : '';
         $name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
         // phpcs:enable WordPress.Security.NonceVerification.Missing
 
-        if (empty($email)) {
-            wp_send_json_error(array('message' => 'Email is required'));
+        $email = $this->validated_email($raw_email);
+
+        if ('' === $email) {
+            wp_send_json_error(array('message' => 'Please enter a valid email address'));
             return;
         }
 

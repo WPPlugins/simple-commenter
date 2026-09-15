@@ -20,9 +20,13 @@ const COMMENT_OPTIONS = [
 
 const REG_MODES = [
   { value: "open", label: "Open" },
-  { value: "closed", label: "Invite only" },
+  { value: "invite", label: "Invite only" },
   { value: "request", label: "Request access" },
 ];
+
+// 2.0.x sent "closed" for invite-only, which the API rejected. Projects saved
+// before the fix can still read back the old name.
+const normalizeRegMode = (mode) => (mode === "closed" ? "invite" : mode || "open");
 
 export function visibilityPreview(visibility, roles, allRoles) {
   const total = (allRoles || []).length;
@@ -36,9 +40,9 @@ export function visibilityPreview(visibility, roles, allRoles) {
 function commentPreview(mode, regMode) {
   const reg = {
     open: "anyone can create an account from the widget",
-    closed: "only people you invite can sign in",
+    invite: "only people you invite can sign in",
     request: "new people ask for access and you approve them under People",
-  }[regMode || "open"];
+  }[normalizeRegMode(regMode)];
   return {
     guest: "Reviewers type a name and comment. Nothing to set up on their side.",
     signedin: `Reviewers sign in with their email, ${reg}.`,
@@ -51,7 +55,7 @@ export function AccessPage() {
   const [visibility, setVisibility] = useState(cfg.access.visibility);
   const [roles, setRoles] = useState(cfg.access.roles || []);
   const [commentMode, setCommentMode] = useState(cfg.access.commentMode);
-  const [regMode, setRegMode] = useState(cfg.access.regMode || "open");
+  const [regMode, setRegMode] = useState(normalizeRegMode(cfg.access.regMode));
   const [manage, setManage] = useState(cfg.access.manageRoles || ["administrator"]);
   const [jsApi, setJsApi] = useState(cfg.jsApi || { enabled: false, reason: "" });
   const [error, setError] = useState("");

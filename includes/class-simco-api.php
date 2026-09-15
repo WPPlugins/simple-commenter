@@ -86,6 +86,9 @@ class Simco_API {
             return array(
                 'error' => isset($data['error']) ? $data['error'] : (isset($data['message']) ? $data['message'] : 'Simple Commenter API returned HTTP ' . intval($response_code)),
                 'code' => $response_code,
+                // The API's own machine-readable code (e.g. MEMBER_LIMIT_REACHED).
+                // Kept separate so it is not overwritten by the HTTP status.
+                'api_code' => isset($data['code']) ? $data['code'] : '',
             );
         }
 

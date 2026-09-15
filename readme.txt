@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -164,6 +164,16 @@ The admin app is built from human-readable source shipped in the plugin under `s
 
 == Changelog ==
 
+= 2.1.2 =
+* Fixed: The eye button in the Feedback inbox now opens the selected comment on its page. Everyone / Team only has a separate, labeled visibility button.
+* Fixed: View and copied comment links include the selected comment and preserve the page's query parameters.
+* Fixed: Invite-only registration now saves correctly from the Access page, including projects using the older setting name.
+
+= 2.1.1 =
+* Fixed: Signing in to the dashboard from WordPress could fail with a permissions error on plans that allow more than five team members. The seat limit now matches the plan shown on the Account page
+* Fixed: Adding a team member or client with a mistyped address saved a different address than the one typed, because stray spaces were removed rather than reported. Typos are now shown back instead of being silently rewritten
+* Fixed: WordPress no longer adds a second copy of someone who is already on the account when their stored address differs only by capitals or spaces
+
 = 2.1.0 =
 * New: Comments carry the JavaScript errors from the visitor's page. The widget saves the last 10 console errors, uncaught exceptions and unhandled promise rejections that happened before the comment was left, and the Feedback inbox shows them under Technical info with the script, line and time since page load
 * New: The dev brief reads those errors and, for "the button does nothing" reports, names the error behind it with file and line
@@ -246,6 +256,9 @@ The admin app is built from human-readable source shipped in the plugin under `s
 * Integration with Trello, Slack, webhooks
 
 == Upgrade Notice ==
+
+= 2.1.2 =
+Fixes comment navigation in the Feedback inbox and adds a separate Everyone / Team only control. Includes sign-in, email validation, and invite-only access fixes.
 
 = 2.0.0 =
 A new admin from the ground up: feedback inbox with board view, tags and search, a Widget page, and automatic sign-in for logged-in WordPress users. Your connection and project carry over, no reconnect needed.

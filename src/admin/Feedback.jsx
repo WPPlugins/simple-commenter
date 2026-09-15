@@ -38,7 +38,11 @@ const statusesFrom = (data) => {
 
 const siteLink = (c) => {
   const base = c.pageUrl || (cfg.site.url + (c.slug || ""));
-  return appendQuery(base, "feedback", "true");
+  const url = new URL(base);
+  url.searchParams.set("feedback", "true");
+  // The widget uses this fragment to open and scroll to the selected comment.
+  if (c.id) url.hash = "simple-comment=" + encodeURIComponent(c.id);
+  return url.href;
 };
 
 export function FeedbackPage() {
@@ -816,10 +820,14 @@ function CommentCard({ comment: c, statuses, statusMap, tags, flags, unseen, arc
             <Icon name="chevronUpDown" size={12} stroke={2} className="sc-faded" />
           </button>
           {flags.visibility && cfg.canManage && (
-            <button type="button" className={cx("sc-eyebtn", teamOnly && "sc-eyebtn-on")} title={teamOnly ? "Only the team sees this. Click to show clients." : "Everyone sees this. Click to hide from clients."} onClick={() => onUpdate(c, { visibility: teamOnly ? "all" : "team" })}>
-              <Icon name="eye" size={15} stroke={1.6} />
+            <button type="button" className="sc-statusbtn" aria-label={teamOnly ? "Show comment to everyone" : "Make comment team only"} title={teamOnly ? "Only the team sees this. Click to show clients." : "Everyone sees this. Click to hide from clients."} onClick={() => onUpdate(c, { visibility: teamOnly ? "all" : "team" })}>
+              <Icon name={teamOnly ? "lock" : "users"} size={15} stroke={1.6} />
+              {teamOnly ? "Team only" : "Everyone"}
             </button>
           )}
+          <a className="sc-eyebtn" href={siteLink(c)} target="_blank" rel="noopener noreferrer" aria-label="View comment on page" title="View comment on page">
+            <Icon name="eye" size={15} stroke={1.6} />
+          </a>
           <Panel open={menu === "status"} onClose={() => setMenu(null)} align="right" up width={176}>
             <span className="sc-eyebrow sc-panel-eyebrow">Status</span>
             {statuses.map((s) => (
