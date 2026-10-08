@@ -6,6 +6,7 @@ const { useState, useEffect, useRef } = wp.element;
 import { api, cfg, openDashboard } from "./api";
 import { Button, Icon, GoogleIcon, Input, Field, Segmented, ChoiceCard, Toggle, Notice, Card, cx, appendQuery, useSave, SaveChip } from "./ui";
 import { VISIBILITY_OPTIONS, visibilityPreview } from "./Access";
+import { signupRegionOptions, signupGoogleUrl, signupOperationId as retainSignupOperation, storedSignupRegion, saveSignupRegion, clearSignupOperation } from "./signup-regions";
 
 export function SetupPage() {
   const [step, setStep] = useState(() => {
@@ -26,6 +27,9 @@ export function SetupPage() {
     const registered = p.get("action") === "register" || p.get("registered") === "1";
     api("save_google_auth", { token: p.get("token"), account: p.get("account"), registered: registered ? "true" : "false" })
       .then(() => {
+        if (registered) {
+          try { clearSignupOperation(window.sessionStorage); } catch { /* OAuth completion must not depend on browser storage access. */ }
+        }
         window.location.href = cfg.pageUrls.setup;
       })
       .catch(() => setBooting(false));
@@ -61,7 +65,38 @@ function Connect() {
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
   const cellRefs = useRef([]);
+  const regionSelectRef = useRef(null);
   const isCreate = tab === "create";
+  const [signupOperationId] = useState(() => {
+    let storage;
+    try { storage = window.sessionStorage; } catch { /* Signup remains usable when browser storage is blocked. */ }
+    return retainSignupOperation(storage, cfg.signupOperationId || window.crypto.randomUUID());
+  });
+  const [signupRegionId, setSignupRegionId] = useState(() => {
+    try { return storedSignupRegion(window.sessionStorage, signupOperationId); } catch { return "eu"; }
+  });
+  const [regions, setRegions] = useState(() => signupRegionOptions(null));
+  const [regionsLoading, setRegionsLoading] = useState(false);
+  const signupAvailable = regions.some(region => region.id === signupRegionId && region.available);
+  const selectedSignupRegion = regions.find(region => region.id === signupRegionId);
+  const signupRegionLabel = selectedSignupRegion
+    ? `New workspace region: ${selectedSignupRegion.name} (${selectedSignupRegion.location})${regionsLoading ? ". Checking availability." : !signupAvailable ? ". Not available right now." : ""}`
+    : "Choose a new workspace region";
+
+  useEffect(() => {
+    if (!isCreate) return undefined;
+    let active = true;
+    setRegionsLoading(true);
+    api("get_signup_regions")
+      .then(data => { if (active) setRegions(signupRegionOptions(data)); })
+      .catch(error => { if (active) setRegions(signupRegionOptions(error.code === 404 ? null : { unavailable: true })); })
+      .finally(() => { if (active) setRegionsLoading(false); });
+    return () => { active = false; };
+  }, [isCreate]);
+
+  const requireSignupRegion = () => {
+    if (isCreate && (regionsLoading || !signupAvailable)) throw new Error("Choose an available workspace region before continuing.");
+  };
 
   useEffect(() => {
     if (resendIn <= 0) return undefined;
@@ -81,6 +116,7 @@ function Connect() {
     if (isCreate && !company.trim()) return setError("Give the account a company or site name.");
     setBusy(true);
     try {
+      requireSignupRegion();
       await api(isCreate ? "send_register_code" : "send_login_code", { email: email.trim() });
       setCodeSent(true);
       setResendIn(45);
@@ -97,8 +133,12 @@ function Connect() {
     if (!email.trim() || !password) return setError("Email and password are required.");
     setBusy(true);
     try {
-      if (isCreate) await api("register", { email: email.trim(), password, company: company.trim() });
+      requireSignupRegion();
+      if (isCreate) await api("register", { email: email.trim(), password, company: company.trim(), signupRegionId, signupOperationId });
       else await api("connect", { email: email.trim(), password });
+      if (isCreate) {
+        try { clearSignupOperation(window.sessionStorage); } catch { /* Account creation has already completed. */ }
+      }
       window.location.href = cfg.pageUrls.setup;
     } catch (e) {
       setError(e.message);
@@ -112,8 +152,12 @@ function Connect() {
     setError("");
     setBusy(true);
     try {
-      if (isCreate) await api("verify_register_code", { email: email.trim(), code: value, company: company.trim() });
+      requireSignupRegion();
+      if (isCreate) await api("verify_register_code", { email: email.trim(), code: value, company: company.trim(), signupRegionId, signupOperationId });
       else await api("verify_login_code", { email: email.trim(), code: value });
+      if (isCreate) {
+        try { clearSignupOperation(window.sessionStorage); } catch { /* Account creation has already completed. */ }
+      }
       window.location.href = cfg.pageUrls.setup;
     } catch (e) {
       setError(e.message);
@@ -142,10 +186,17 @@ function Connect() {
   };
 
   const primaryLabel = method === "password" ? (isCreate ? "Create account" : "Sign in") : "Send code";
-  const googleUrl = isCreate ? cfg.googleRegisterUrl : cfg.googleAuthUrl;
+  const googleUrl = signupGoogleUrl(isCreate ? cfg.googleRegisterUrl : cfg.googleAuthUrl, signupRegionId, isCreate, signupOperationId);
+  const signupDisabled = isCreate && (regionsLoading || !signupAvailable);
 
   return (
     <div className="sc-connect">
+      {isCreate && (
+        <button type="button" className="sc-region-shortcut" title={signupRegionLabel} aria-label={signupRegionLabel}
+          onClick={() => { regionSelectRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }); regionSelectRef.current?.focus({ preventScroll: true }); }}>
+          <span aria-hidden="true">{{ eu: "🇪🇺", us: "🇺🇸", au: "🇦🇺" }[signupRegionId] || "🌐"}</span>
+        </button>
+      )}
       <div className="sc-connect-intro">
         <img src={cfg.assets.wordmark} alt="Simple Commenter" className="sc-connect-wordmark" />
         <h2>Your clients leave notes right on the page. You answer from here.</h2>
@@ -158,7 +209,23 @@ function Connect() {
           onChange={(v) => { setTab(v); reset(); }}
           options={[{ value: "signin", label: "Sign in" }, { value: "create", label: "Create account" }]}
         />
-        <a className="sc-googlebtn" href={googleUrl}>
+        {isCreate && (
+          <Field label="Workspace region" hint="Choose where your new workspace is stored. This does not move an existing account.">
+            <select ref={regionSelectRef} aria-label="Workspace region" className="sc-input" value={signupRegionId}
+              disabled={busy || regionsLoading || codeSent} onChange={event => {
+                setSignupRegionId(event.target.value);
+                try { saveSignupRegion(window.sessionStorage, signupOperationId, event.target.value); } catch { /* The current form still retains the explicit choice. */ }
+              }}>
+              {regions.map(region => <option key={region.id} value={region.id} disabled={!region.available}>
+                {region.name} · {region.location}{region.available ? "" : " (not available yet)"}
+              </option>)}
+            </select>
+            {regionsLoading && <div className="sc-hint" role="status">Checking available regions…</div>}
+            {!regionsLoading && !signupAvailable && <div className="sc-hint" role="status">This region is not available for new accounts right now. Choose an available region or try again later.</div>}
+          </Field>
+        )}
+        <a className="sc-googlebtn" href={signupDisabled ? undefined : googleUrl} aria-disabled={signupDisabled || undefined}
+          onClick={event => { if (signupDisabled) event.preventDefault(); }}>
           <GoogleIcon />
           {isCreate ? "Sign up with Google" : "Continue with Google"}
         </a>
@@ -180,7 +247,7 @@ function Connect() {
               </Field>
             )}
             {error && <div className="sc-error">{error}</div>}
-            <Button block loading={busy} onClick={method === "password" ? submitPassword : sendCode}>{primaryLabel}</Button>
+            <Button block loading={busy} disabled={signupDisabled} onClick={method === "password" ? submitPassword : sendCode}>{primaryLabel}</Button>
             <div className="sc-connect-method">
               {method === "code" ? "We email you a 6-digit code, no password needed. " : ""}
               <a onClick={() => { setMethod(method === "code" ? "password" : "code"); setError(""); }}>
@@ -214,7 +281,7 @@ function Connect() {
               {resendIn > 0 ? <span>Resend in <span className="sc-mono">0:{String(resendIn).padStart(2, "0")}</span></span> : <a onClick={sendCode} className="sc-link">Resend code</a>}
             </div>
             {error && <div className="sc-error">{error}</div>}
-            <Button block loading={busy} onClick={verify}>{isCreate ? "Create account" : "Verify and connect"}</Button>
+            <Button block loading={busy} disabled={signupDisabled} onClick={verify}>{isCreate ? "Create account" : "Verify and connect"}</Button>
           </div>
         )}
       </Card>
@@ -225,7 +292,7 @@ function Connect() {
         <span><img src={cfg.assets.wordpress} alt="" />Reply without leaving WordPress</span>
       </div>
       <div className="sc-connect-foot">
-        <span>Data stored in the EU. 14-day trial, no card needed.</span>
+        <span>14-day trial, no card needed. Existing accounts keep their workspace region.</span>
         <a href={cfg.freeToolUrl} target="_blank" rel="noopener noreferrer">Not ready for an account? Try the free tool on any page first</a>
       </div>
     </div>
@@ -383,9 +450,6 @@ function Wizard() {
   const tier = (cfg.account && cfg.account.tier) || "";
   const syncLocked = tier === "solo";
   const project = cfg.project || {};
-  const managed = (cfg.access.manageRoles || []).filter((r) => r !== "administrator");
-  const roleName = (slug) => ((cfg.access.allRoles || []).find((r) => r.slug === slug) || {}).name || slug;
-
   const saveVisibility = (v) => {
     setVisibility(v);
     save.run(() => api("save_access", { visibility: v })).catch((e) => setError(e.message));
@@ -400,7 +464,7 @@ function Wizard() {
     setSyncResult("");
     try {
       const d = await api("sync_all_users");
-      setSyncResult(`Synced ${d.synced} ${d.synced === 1 ? "user" : "users"}, skipped ${d.skipped}, ${d.errors} ${d.errors === 1 ? "error" : "errors"}.`);
+      setSyncResult(`Synced ${d.synced} ${d.synced === 1 ? "user" : "users"}, skipped ${d.skipped}, ${d.errors} ${d.errors === 1 ? "error" : "errors"}.${d.suggested > 0 ? ` ${d.suggested} suggested for the team, approve them under People.` : ""}${d.excluded > 0 ? ` ${d.excluded} outside the enabled roles ${d.excluded === 1 ? "was" : "were"} left out.` : ""}`);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -462,15 +526,15 @@ function Wizard() {
 
         {step === 3 && (
           <div className="sc-stack">
-            <div><h2 className="sc-h2">Sync WordPress users</h2><p className="sc-muted sc-small">Your WordPress roles decide who is on the team and who is a client.</p></div>
+            <div><h2 className="sc-h2">Sync WordPress users</h2><p className="sc-muted sc-small">WordPress users who can see the widget get a matching Simple Commenter account.</p></div>
             <div className="sc-wizard-row sc-wizard-row-between">
               <div>
                 <div className="sc-strong">Sync users automatically</div>
-                <div className="sc-muted sc-small">{syncLocked ? "Available on Team. Syncs every WordPress user automatically." : "New WordPress users get an account within a minute."}</div>
+                <div className="sc-muted sc-small">{syncLocked ? "Available on Team. Creates the account when a WordPress user opens a page where the widget loads." : "Creates the account when a WordPress user opens a page where the widget loads, or when you press Sync all users now."}</div>
               </div>
               <Toggle on={sync && !syncLocked} disabled={syncLocked} onChange={toggleSync} label="Sync users automatically" />
             </div>
-            <RoleMap managed={managed.map(roleName)} />
+            <RoleExplainer />
             <div className="sc-row">
               <Button variant="outline" size="sm" loading={syncing} disabled={syncLocked} onClick={syncNow}>Sync all users now</Button>
               <span className="sc-muted sc-small">{syncResult}</span>
@@ -516,22 +580,12 @@ function Wizard() {
   );
 }
 
-export function RoleMap({ managed }) {
-  const rows = [
-    { wp: "Administrator", becomes: "Admin", cls: "sc-badge-purple", seat: "Uses a seat" },
-    { wp: managed && managed.length ? managed.join(", ") : "Roles with management permission", becomes: "Team member", cls: "sc-badge-blue", seat: "Uses a seat" },
-    { wp: "Everyone else", becomes: "Client", cls: "sc-badge-green", seat: "Free" },
-  ];
+// The sync never hands out a seat. Shared by the wizard and the People page.
+export function RoleExplainer() {
   return (
-    <div className="sc-rolemap">
-      <div className="sc-rolemap-head"><span>WordPress role</span><span>Becomes</span><span>Seat</span></div>
-      {rows.map((r) => (
-        <div key={r.becomes} className="sc-rolemap-row">
-          <span>{r.wp}</span>
-          <span><span className={cx("sc-badge", r.cls)}>{r.becomes}</span></span>
-          <span className="sc-muted">{r.seat}</span>
-        </div>
-      ))}
+    <div className="sc-tile">
+      <div className="sc-small">Everyone who uses the widget becomes a client. Administrators and roles with management permission are suggested for the team.</div>
+      <div className="sc-small sc-strong">You decide who gets a seat.</div>
     </div>
   );
 }

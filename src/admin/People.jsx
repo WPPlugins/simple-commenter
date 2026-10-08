@@ -4,10 +4,12 @@ const { useState, useEffect } = wp.element;
 import { api, cfg, openUpgrade } from "./api";
 import { Button, Toggle, SettingsSection, Input, Field, Select, Avatar, Icon, Panel, MenuItem, Notice, cx, useSave } from "./ui";
 import { Frame } from "./Frame";
-import { RoleMap } from "./Setup";
+import { RoleExplainer } from "./Setup";
 
 const wpUserFor = (email) => (cfg.wpUsers || []).find((u) => u.email === String(email || "").toLowerCase());
 const roleName = (slug) => ((cfg.access.allRoles || []).find((r) => r.slug === slug) || {}).name || slug;
+// A seat the owner has not decided on: badge for the role WordPress vouched for
+const suggestedLabel = (s) => (s.suggestedRole === "user" ? "Admin" : "Team Lead");
 
 export function PeoplePage() {
   const save = useSave();
@@ -16,6 +18,7 @@ export function PeoplePage() {
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
   const [members, setMembers] = useState(null);
+  const [suggestions, setSuggestions] = useState(null);
   const [clients, setClients] = useState(null);
   const [busy, setBusy] = useState("");
   const [menu, setMenu] = useState(null);
@@ -25,11 +28,11 @@ export function PeoplePage() {
   const tier = (cfg.account && cfg.account.tier) || "";
   const syncLocked = tier === "solo";
   const usage = (cfg.account && cfg.account.usage) || {};
-  const managed = (cfg.access.manageRoles || []).filter((r) => r !== "administrator").map(roleName);
 
   const loadMembers = () => api("get_members").then((d) => setMembers(d.members || [])).catch((e) => { setError(e.message); setMembers([]); });
+  const loadSuggestions = () => api("get_member_suggestions").then((d) => setSuggestions(d.suggestions || [])).catch(() => setSuggestions([]));
   const loadClients = () => api("get_clients").then((d) => setClients(d.clients || [])).catch((e) => { setError(e.message); setClients([]); });
-  useEffect(() => { loadMembers(); loadClients(); }, []);
+  useEffect(() => { loadMembers(); loadSuggestions(); loadClients(); }, []);
 
   const seatLimit = usage.memberLimit;
   const seatsUsed = members ? members.length : usage.members != null ? usage.members + 1 : 0;
@@ -48,11 +51,37 @@ export function PeoplePage() {
       const d = await api("sync_all_users");
       setSyncResult(d);
       loadMembers();
+      loadSuggestions();
       loadClients();
     } catch (e) {
       setError(e.message);
     } finally {
       setSyncing(false);
+    }
+  };
+
+  // Approving gives a seat through the same check as adding a member
+  const approveSuggestion = async (s, role) => {
+    setBusy("sg-" + s.id);
+    try {
+      await api("approve_member_suggestion", { id: s.id, role });
+      setSuggestions((list) => (list || []).filter((x) => x.id !== s.id));
+      await loadMembers();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
+  };
+  const dismissSuggestion = async (s) => {
+    setBusy("sg-" + s.id);
+    try {
+      await api("dismiss_member_suggestion", { id: s.id });
+      setSuggestions((list) => (list || []).filter((x) => x.id !== s.id));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
     }
   };
 
@@ -135,21 +164,23 @@ export function PeoplePage() {
     <Frame cfg={cfg} title="People" save={save}>
       {error && <Notice onClose={() => setError("")}>{error}</Notice>}
       <div className="sc-settings">
-        <SettingsSection title="WordPress user sync" description="Every WordPress user gets a matching Simple Commenter account. Roles decide who is on the team and who is a client.">
+        <SettingsSection title="WordPress user sync" description="WordPress users who can see the widget get a matching Simple Commenter account.">
           <div className="sc-stack">
             <div className="sc-row-between">
               <div>
                 <div className="sc-strong">Sync users automatically</div>
-                <div className="sc-muted sc-small">{syncLocked ? "Available on Team. Syncs every WordPress user automatically." : "New WordPress users get an account within a minute."}</div>
+                <div className="sc-muted sc-small">{syncLocked ? "Available on Team. Creates the account when a WordPress user opens a page where the widget loads." : "Creates the account when a WordPress user opens a page where the widget loads, or when you press Sync now."}</div>
               </div>
               <Toggle on={sync && !syncLocked} disabled={syncLocked} onChange={toggleSync} label="Sync users automatically" />
             </div>
-            <RoleMap managed={managed} />
+            <RoleExplainer />
             <div className="sc-row">
               <Button variant="outline" size="sm" loading={syncing} disabled={syncLocked} onClick={syncNow}>Sync now</Button>
               {syncResult && (
                 <span className="sc-muted sc-small">
                   Synced {syncResult.synced}, skipped {syncResult.skipped}, {syncResult.errors} {syncResult.errors === 1 ? "error" : "errors"}.
+                  {syncResult.suggested > 0 && ` ${syncResult.suggested} suggested for the team.`}
+                  {syncResult.excluded > 0 && ` ${syncResult.excluded} outside the enabled roles ${syncResult.excluded === 1 ? "was" : "were"} left out.`}
                   {syncResult.errorDetails && syncResult.errorDetails.length > 0 && (
                     <details className="sc-details"><summary>Details</summary>{syncResult.errorDetails.map((d) => <div key={d.email}>{d.email}: {d.error}</div>)}</details>
                   )}
@@ -158,6 +189,47 @@ export function PeoplePage() {
             </div>
           </div>
         </SettingsSection>
+
+        {suggestions && suggestions.length > 0 && (
+          <SettingsSection title="Suggested team members" description="WordPress vouched for these people. They are clients of this project until you give them a seat." aside={<span className="sc-muted sc-small">{seatCounter}</span>}>
+            <div className="sc-stack-sm">
+              <div className="sc-people">
+                {suggestions.map((s, i) => {
+                  const wpu = wpUserFor(s.email);
+                  const rowBusy = busy === "sg-" + s.id;
+                  return (
+                    <div key={s.id} className="sc-person">
+                      <Avatar name={s.name || s.email} index={i + 5} />
+                      {/* Decisions sit under the name inside the info column, so the buttons can never squeeze or cover it */}
+                      <div className="sc-person-info sc-stack-sm">
+                        <div>
+                          <div className="sc-row-tight">
+                            <span className="sc-strong">{s.name || s.email}</span>
+                            <span className={cx("sc-badge", s.suggestedRole === "user" ? "sc-badge-purple" : "sc-badge-blue")}>Suggested {suggestedLabel(s)}</span>
+                            {wpu && <span className="sc-wpbadge" title="WordPress user"><img src={cfg.assets.wordpress} alt="" />{roleName(wpu.role)}</span>}
+                          </div>
+                          <div className="sc-muted sc-small">{s.email}</div>
+                        </div>
+                        <div className="sc-row">
+                          <Button size="sm" variant={s.suggestedRole === "user" ? "black" : "outline"} loading={rowBusy} disabled={seatsFull} title={seatsFull ? "All seats are in use" : undefined} onClick={() => approveSuggestion(s, "user")}>Approve as Admin</Button>
+                          <Button size="sm" variant={s.suggestedRole === "team" ? "black" : "outline"} loading={rowBusy} disabled={seatsFull} title={seatsFull ? "All seats are in use" : undefined} onClick={() => approveSuggestion(s, "team")}>Approve as Team Lead</Button>
+                          <Button size="sm" variant="ghost" disabled={rowBusy} onClick={() => dismissSuggestion(s)}>Keep as client</Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {seatsFull && (
+                <div className="sc-seatsfull">
+                  <Icon name="lock" size={14} stroke={2} />
+                  <span>All seats are in use. A bigger plan adds more seats.</span>
+                  <a onClick={() => openUpgrade().catch((e) => setError(e.message))}>Upgrade</a>
+                </div>
+              )}
+            </div>
+          </SettingsSection>
+        )}
 
         <SettingsSection title="Team members" description="Everyone on the account. Admins see every project. Team leads only see the projects they are on, so put them on this one if they should work here." aside={<span className="sc-muted sc-small">{seatCounter}</span>}>
           <div className="sc-stack-sm">

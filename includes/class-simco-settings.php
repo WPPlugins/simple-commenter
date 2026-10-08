@@ -259,6 +259,34 @@ class Simco_Settings {
     }
 
     /**
+     * Check whether a set of WordPress roles passes the widget's role filter.
+     * The filter only applies in "WordPress users only" mode with at least one
+     * enabled role; otherwise every role passes. Shared by the script injector
+     * (current visitor) and the bulk "Sync now" action.
+     *
+     * @param array $roles Role slugs of the user being checked
+     * @return bool True if a user with these roles can see the widget
+     */
+    public function is_role_enabled($roles) {
+        if (!$this->get_wp_users_only()) {
+            return true;
+        }
+
+        $enabled_roles = $this->get_enabled_roles();
+        if (empty($enabled_roles)) {
+            return true;
+        }
+
+        foreach ((array) $roles as $role) {
+            if (in_array($role, $enabled_roles)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Get auto-sync clients setting
      *
      * @return bool Whether to auto-sync WordPress users as clients
@@ -401,18 +429,25 @@ class Simco_Settings {
 
     /**
      * Who can leave feedback (v2 Access model, question 2).
-     * Stored explicitly once saved from v2; derived from v1 settings otherwise.
+     * Cloud sign-in settings remain authoritative when changed from the dashboard.
      *
      * @return string guest | signedin | wpauto
      */
     public function get_comment_mode() {
         $stored = get_option('simco_comment_mode', '');
+        $settings = $this->get_domain_settings();
+        if (array_key_exists('tokenAccess', $settings)) {
+            if (empty($settings['tokenAccess'])) {
+                return 'guest';
+            }
+            // Automatic WordPress identity is a local sign-in method, not a separate cloud access policy.
+            if ($this->get_wp_users_only() && $stored === 'wpauto') {
+                return 'wpauto';
+            }
+            return 'signedin';
+        }
         if (in_array($stored, array('guest', 'signedin', 'wpauto'), true)) {
             return $stored;
-        }
-        $settings = $this->get_domain_settings();
-        if (!empty($settings['tokenAccess'])) {
-            return 'signedin';
         }
         if ($this->get_wp_users_only()) {
             return 'wpauto';

@@ -116,31 +116,14 @@ class Simco_Script_Injector {
      * @return bool True if user should see the widget
      */
     private function is_current_user_enabled() {
-        $wp_users_only = $this->settings->get_wp_users_only();
-
         // "WP users only" mode: don't load script for non-logged-in users
-        if ($wp_users_only) {
-            if (!is_user_logged_in()) {
-                return false;
-            }
-
-            // Check role filter for logged-in users
-            $enabled_roles = $this->settings->get_enabled_roles();
-            if (!empty($enabled_roles)) {
-                $user = wp_get_current_user();
-                foreach ($user->roles as $role) {
-                    if (in_array($role, $enabled_roles)) {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
-            return true;
+        if ($this->settings->get_wp_users_only() && !is_user_logged_in()) {
+            return false;
         }
 
-        // "No login required" and "SC login required" modes: load for everyone
-        return true;
+        // Role filter (only active in "WP users only" mode); the other modes
+        // load for everyone. Same check as the bulk "Sync now" action.
+        return $this->settings->is_role_enabled(wp_get_current_user()->roles);
     }
 
     /**

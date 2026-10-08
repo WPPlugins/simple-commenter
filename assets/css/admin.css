@@ -385,10 +385,6 @@
 .sc-wizard-row-between { justify-content: space-between; gap: 16px; }
 .sc-wizard-foot { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-top: 1px solid var(--sc-ring-soft); }
 .sc-donecircle { width: 44px; height: 44px; border-radius: 50%; background: #E3F9E5; color: #2F8132; display: flex; align-items: center; justify-content: center; }
-.sc-rolemap { border-radius: 12px; box-shadow: inset 0 0 0 1px var(--sc-ring); overflow: hidden; font-size: 13px; }
-.sc-rolemap-head { display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 8px 14px; background: var(--sc-g50); color: var(--sc-g500); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
-.sc-rolemap-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 10px 14px; border-top: 1px solid var(--sc-ring-soft); align-items: center; }
-
 /* people */
 .sc-people { display: flex; flex-direction: column; }
 .sc-person { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--sc-ring-soft); }
@@ -489,3 +485,11 @@
 .sc-person-off .sc-avatar, .sc-person-off .sc-person-info > .sc-muted { opacity: .6; }
 .sc-preview-ok { color: #2F8132; }
 .sc-preview-warn { color: #92400E; }
+
+/* Keep the new-account home reachable without confusing it with an existing account's location. */
+.sc .sc-region-shortcut { position: fixed; bottom: 16px; left: 16px; z-index: 10000; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--sc-ring); border-radius: 50%; background: #fff; box-shadow: var(--sc-shadow); font-size: 24px; line-height: 1; cursor: pointer; transition: background .15s ease; }
+.sc .sc-region-shortcut:hover { background: var(--sc-g50); }
+#wpcontent .sc-region-shortcut { left: 176px; }
+.folded #wpcontent .sc-region-shortcut { left: 52px; }
+@media (max-width: 960px) and (min-width: 783px) { .auto-fold #wpcontent .sc-region-shortcut { left: 52px; } }
+@media (max-width: 782px) { #wpcontent .sc-region-shortcut, .folded #wpcontent .sc-region-shortcut { left: 16px; } }

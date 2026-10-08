@@ -52,9 +52,11 @@ class Simco_Admin {
             'save_settings', 'disconnect', 'refresh_account', 'get_login_link',
             'save_google_auth', 'save_access', 'save_roles', 'get_members',
             'add_member', 'remove_member', 'assign_member', 'get_clients', 'add_client',
+            'get_member_suggestions', 'approve_member_suggestion', 'dismiss_member_suggestion',
             'approve_client', 'remove_client', 'save_sync_settings',
             'complete_onboarding', 'save_admin_roles', 'send_login_code',
             'verify_login_code', 'send_register_code', 'verify_register_code',
+            'get_signup_regions',
             'get_comments', 'update_comment', 'add_reply', 'mark_seen',
             'get_my_notifications', 'save_my_notifications',
             'sync_all_users', 'get_upgrade_link', 'sync_current_user',
@@ -288,8 +290,18 @@ class Simco_Admin {
         }
         $trial = $this->settings->get_trial_info();
         $project_id = $this->settings->get_project_id();
-        $domain_settings = $this->settings->get_domain_settings();
         $can_manage = $this->settings->current_user_can_manage();
+        $access_refresh_error = '';
+        // Access changes must use current cloud policy, even before the next frontend sync runs.
+        if ($connected && $can_manage && $this->current_page_key() === 'access' && $this->settings->get_domain_id()) {
+            $fresh_settings = $this->api->get_domain_settings($this->settings->get_domain_id());
+            if (!isset($fresh_settings['error']) && isset($fresh_settings['conditionalLoading'], $fresh_settings['tokenAccess']) && is_bool($fresh_settings['conditionalLoading']) && is_bool($fresh_settings['tokenAccess'])) {
+                $this->settings->save_domain($this->settings->get_domain_id(), $project_id, $fresh_settings);
+            } else {
+                $access_refresh_error = 'Could not refresh the project settings. The choices below show the last saved settings. Choose Use project visibility to check the latest settings again before removing the WordPress restriction.';
+            }
+        }
+        $domain_settings = $this->settings->get_domain_settings();
 
         $wp_user = wp_get_current_user();
         $wp_user_is_admin = current_user_can('administrator');
@@ -383,6 +395,8 @@ class Simco_Admin {
             ),
             'access' => array(
                 'visibility' => $this->settings->get_visibility_mode(),
+                'projectVisibility' => $access_refresh_error ? null : (!empty($domain_settings['conditionalLoading']) ? 'link' : 'everyone'),
+                'refreshError' => $access_refresh_error,
                 'roles' => $this->settings->get_enabled_roles(),
                 'commentMode' => $this->settings->get_comment_mode(),
                 'regMode' => isset($domain_settings['clientAccess']) ? $domain_settings['clientAccess'] : 'open',
@@ -396,6 +410,7 @@ class Simco_Admin {
             ),
             'googleAuthUrl' => $this->api->get_google_auth_url($current_page_url, 'login'),
             'googleRegisterUrl' => $this->api->get_google_auth_url($current_page_url, 'register'),
+            'signupOperationId' => wp_generate_uuid4(),
             'dashboardUrl' => 'https://www.simplecommenter.com',
             'docsUrl' => 'https://www.simplecommenter.com/docs/installation/wordpress',
             'supportUrl' => 'https://www.simplecommenter.com/support',
@@ -421,6 +436,7 @@ class Simco_Admin {
                 'email' => strtolower($user->user_email),
                 'name' => $user->display_name,
                 'role' => !empty($user_obj->roles) ? $user_obj->roles[0] : 'subscriber',
+                'roles' => !empty($user_obj->roles) ? array_values($user_obj->roles) : array(),
             );
         }
 
@@ -545,6 +561,8 @@ class Simco_Admin {
      */
     public function ajax_register() {
         $this->verify_ajax();
+        $signup_region = $this->signup_region_from_request();
+        $signup_operation = $this->signup_operation_from_request();
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
         $email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
@@ -557,7 +575,7 @@ class Simco_Admin {
             wp_send_json_error(array('message' => 'All fields are required'));
         }
 
-        $result = $this->api->register($email, $password, $company, get_site_url());
+        $result = $this->api->register($email, $password, $company, get_site_url(), $signup_region, $signup_operation);
 
         if (isset($result['error'])) {
             wp_send_json_error(array('message' => $result['error']));
@@ -571,6 +589,36 @@ class Simco_Admin {
             'account' => $result['account'],
             'domain' => isset($result['domain']) ? $result['domain'] : null,
         ));
+    }
+
+    /** Legacy plugin requests retain EU, while an explicit invalid choice must not silently change home. */
+    private function signup_region_from_request() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Called only after verify_ajax().
+        $region = isset($_POST['signupRegionId']) ? wp_unslash($_POST['signupRegionId']) : 'eu';
+        if (!is_string($region) || !in_array($region, array('eu', 'us', 'au'), true)) {
+            wp_send_json_error(array('message' => 'Choose a valid workspace region.'));
+        }
+        return $region;
+    }
+
+    /** An omitted operation retains the API's legacy retry contract; explicit IDs must match its bounded syntax. */
+    private function signup_operation_from_request() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Called only after verify_ajax().
+        $operation = isset($_POST['signupOperationId']) ? wp_unslash($_POST['signupOperationId']) : null;
+        if ($operation !== null && (!is_string($operation) || !preg_match('/^[a-zA-Z0-9_-]{16,80}$/D', $operation))) {
+            wp_send_json_error(array('message' => 'Reload this signup form before continuing.'));
+        }
+        return $operation;
+    }
+
+    /** Proxy public capabilities through authenticated WordPress AJAX without changing an account or sending a token. */
+    public function ajax_get_signup_regions() {
+        $this->verify_ajax();
+        $result = $this->api->get_signup_regions();
+        if (isset($result['error'])) {
+            wp_send_json_error(array('message' => 'Workspace regions could not be checked.', 'code' => isset($result['code']) ? intval($result['code']) : 0));
+        }
+        wp_send_json_success($result);
     }
 
     /**
@@ -889,16 +937,23 @@ class Simco_Admin {
         // phpcs:enable WordPress.Security.NonceVerification.Missing
 
         $domain_updates = array();
+        $adopt_project_visibility = ($visibility === 'project');
+        $leaving_wordpress_identity = false;
+
+        if ($adopt_project_visibility && ($comment_mode !== '' || $reg_mode !== '' || $roles_json !== null)) {
+            wp_send_json_error(array('message' => 'Apply project visibility separately from other access changes.'));
+        }
 
         if ($visibility !== '') {
-            if (!in_array($visibility, array('everyone', 'link', 'wp'), true)) {
+            if (!in_array($visibility, array('everyone', 'link', 'wp', 'project'), true)) {
                 wp_send_json_error(array('message' => 'Invalid visibility'));
             }
-            $this->settings->save_wp_users_only($visibility === 'wp');
-            $domain_updates['conditionalLoading'] = ($visibility === 'link');
-            // "WordPress users, automatically" only makes sense with the WordPress-only gate
-            if ($visibility !== 'wp' && $this->settings->get_comment_mode() === 'wpauto' && $comment_mode === '') {
-                $comment_mode = 'signedin';
+            if (!$adopt_project_visibility) {
+                $domain_updates['conditionalLoading'] = ($visibility === 'link');
+            }
+            // Leaving automatic WordPress identity changes the local login method, not the cloud requirement.
+            if (!$adopt_project_visibility && $visibility !== 'wp' && $this->settings->get_comment_mode() === 'wpauto' && $comment_mode === '') {
+                $leaving_wordpress_identity = true;
             }
         }
 
@@ -906,15 +961,7 @@ class Simco_Admin {
             if (!in_array($comment_mode, array('guest', 'signedin', 'wpauto'), true)) {
                 wp_send_json_error(array('message' => 'Invalid comment mode'));
             }
-            $this->settings->save_comment_mode($comment_mode);
             $domain_updates['tokenAccess'] = ($comment_mode !== 'guest');
-
-            // "WordPress users, automatically" runs on JS API identity: turn it
-            // on for the project and fetch the signing secret. If that is not
-            // possible (free plan), remember why and fall back to client tokens.
-            if ($comment_mode === 'wpauto') {
-                $this->ensure_js_api_identity();
-            }
         }
 
         if ($reg_mode !== '') {
@@ -933,23 +980,57 @@ class Simco_Admin {
             if (json_last_error() !== JSON_ERROR_NONE || !is_array($roles)) {
                 wp_send_json_error(array('message' => 'Invalid roles format'));
             }
-            $this->settings->save_enabled_roles(array_map('sanitize_key', $roles));
+            $roles = array_map('sanitize_key', $roles);
         }
 
         $domain_id = $this->settings->get_domain_id();
+        if ($adopt_project_visibility) {
+            if (empty($domain_id)) {
+                wp_send_json_error(array('message' => 'Connect a project before using its visibility settings.'));
+            }
+            // Adopting the project policy must never write a cached visibility choice back to the cloud.
+            $fresh_settings = $this->api->get_domain_settings($domain_id);
+            if (isset($fresh_settings['error']) || !isset($fresh_settings['conditionalLoading'], $fresh_settings['tokenAccess']) || !is_bool($fresh_settings['conditionalLoading']) || !is_bool($fresh_settings['tokenAccess'])) {
+                wp_send_json_error(array('message' => 'Could not refresh project visibility. Your WordPress restriction has not changed. Please try again.'));
+            }
+            $this->settings->save_domain($domain_id, $this->settings->get_project_id(), $fresh_settings);
+            $this->settings->save_comment_mode(!empty($fresh_settings['tokenAccess']) ? 'signedin' : 'guest');
+        }
         if (!empty($domain_updates) && !empty($domain_id)) {
             $result = $this->api->update_domain_settings($domain_id, $domain_updates);
             if (isset($result['error'])) {
                 wp_send_json_error(array('message' => $result['error']));
             }
-            if (isset($result['settings'])) {
-                $this->settings->save_domain($domain_id, $this->settings->get_project_id(), $result['settings']);
-            }
+            $saved_settings = isset($result['settings'])
+                ? $result['settings']
+                : array_merge($this->settings->get_domain_settings(), $domain_updates);
+            $this->settings->save_domain($domain_id, $this->settings->get_project_id(), $saved_settings);
         }
 
+        // Keep local injection restrictions unchanged when the matching cloud save fails.
+        if ($visibility !== '') {
+            $this->settings->save_wp_users_only($visibility === 'wp');
+        }
+        if ($leaving_wordpress_identity) {
+            $saved_settings = $this->settings->get_domain_settings();
+            $this->settings->save_comment_mode(!empty($saved_settings['tokenAccess']) ? 'signedin' : 'guest');
+        }
+        if ($comment_mode !== '') {
+            $this->settings->save_comment_mode($comment_mode);
+            if ($comment_mode === 'wpauto') {
+                $this->ensure_js_api_identity();
+            }
+        }
+        if ($roles_json !== null) {
+            $this->settings->save_enabled_roles($roles);
+        }
+
+        $saved_settings = $this->settings->get_domain_settings();
         wp_send_json_success(array(
             'visibility' => $this->settings->get_visibility_mode(),
+            'projectVisibility' => !empty($saved_settings['conditionalLoading']) ? 'link' : 'everyone',
             'commentMode' => $this->settings->get_comment_mode(),
+            'regMode' => isset($saved_settings['clientAccess']) ? $saved_settings['clientAccess'] : 'open',
             'roles' => $this->settings->get_enabled_roles(),
             'jsApi' => $this->js_api_state(),
         ));
@@ -1109,6 +1190,74 @@ class Simco_Admin {
         }
 
         $result = $this->api->remove_member($member_id);
+
+        if (isset($result['error'])) {
+            wp_send_json_error(array('message' => $result['error']));
+        }
+
+        wp_send_json_success($result);
+    }
+
+    /**
+     * AJAX: WordPress users suggested for the team on this project
+     */
+    public function ajax_get_member_suggestions() {
+        $this->verify_ajax();
+
+        $result = $this->api->get_member_suggestions($this->settings->get_domain_id());
+
+        if (isset($result['error'])) {
+            wp_send_json_error(array('message' => $result['error']));
+        }
+
+        wp_send_json_success($result);
+    }
+
+    /**
+     * AJAX: Give a suggested person a seat as Admin or Team Lead
+     */
+    public function ajax_approve_member_suggestion() {
+        $this->verify_ajax();
+
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
+        $suggestion_id = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : '';
+        $role = isset( $_POST['role'] ) ? sanitize_text_field( wp_unslash( $_POST['role'] ) ) : 'team';
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+
+        if (empty($suggestion_id)) {
+            wp_send_json_error(array('message' => 'Suggestion ID is required'));
+            return;
+        }
+
+        if (!in_array($role, array('user', 'team'), true)) {
+            wp_send_json_error(array('message' => 'Invalid role'));
+            return;
+        }
+
+        $result = $this->api->approve_member_suggestion($suggestion_id, $role);
+
+        if (isset($result['error'])) {
+            wp_send_json_error(array('message' => $result['error']));
+        }
+
+        wp_send_json_success($result);
+    }
+
+    /**
+     * AJAX: Keep a suggested person as a client
+     */
+    public function ajax_dismiss_member_suggestion() {
+        $this->verify_ajax();
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
+        $suggestion_id = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : '';
+
+        if (empty($suggestion_id)) {
+            wp_send_json_error(array('message' => 'Suggestion ID is required'));
+            return;
+        }
+
+        $result = $this->api->dismiss_member_suggestion($suggestion_id);
 
         if (isset($result['error'])) {
             wp_send_json_error(array('message' => $result['error']));
@@ -1353,6 +1502,8 @@ class Simco_Admin {
      */
     public function ajax_verify_register_code() {
         $this->verify_ajax();
+        $signup_region = $this->signup_region_from_request();
+        $signup_operation = $this->signup_operation_from_request();
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_ajax()
         $email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
@@ -1368,7 +1519,7 @@ class Simco_Admin {
             wp_send_json_error(array('message' => 'Company name is required'));
         }
 
-        $result = $this->api->verify_register_code($email, $code, $company, get_site_url());
+        $result = $this->api->verify_register_code($email, $code, $company, get_site_url(), $signup_region, $signup_operation);
 
         if (isset($result['error'])) {
             wp_send_json_error(array('message' => $result['error']));
@@ -1650,10 +1801,19 @@ class Simco_Admin {
 
         $synced = 0;
         $skipped = 0;
+        $excluded = 0;
+        $suggested = 0;
         $errors = 0;
         $error_details = array();
 
         foreach ($wp_users as $wp_user) {
+            // Same role filter the widget applies: a user who can never see
+            // the widget on this site does not get a SimpleCommenter account
+            if (!$this->settings->is_role_enabled($wp_user['roles'])) {
+                $excluded++;
+                continue;
+            }
+
             $email = $wp_user['email'];
             $name = $wp_user['name'];
             $role = $wp_user['role'];
@@ -1682,6 +1842,11 @@ class Simco_Admin {
                 $error_details[] = array('email' => $email, 'error' => 'Unexpected API response');
             } else {
                 $synced++;
+                // Administrators and management roles are never made members
+                // by the sync; the owner approves them from the suggestion
+                if (!empty($result['suggested'])) {
+                    $suggested++;
+                }
             }
         }
 
@@ -1690,6 +1855,8 @@ class Simco_Admin {
         wp_send_json_success(array(
             'synced' => $synced,
             'skipped' => $skipped,
+            'excluded' => $excluded,
+            'suggested' => $suggested,
             'errors' => $errors,
             'total' => count($wp_users),
             'errorDetails' => $error_details,

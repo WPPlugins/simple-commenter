@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.2
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,16 @@ The admin app is built from human-readable source shipped in the plugin under `s
 5. Team and client management
 
 == Changelog ==
+
+= 2.2.0 =
+* Changed: User sync never hands out a seat on its own. Everyone who uses the widget becomes a client of the project. WordPress administrators and roles with management permission are listed under People as suggested team members, and you approve them as Admin or Team Lead or keep them as clients
+* New: Suggested team members on the People page, with the same seat check as adding a member. The same list is on the dashboard's Members page
+* Changed: The role table on the People page and in the setup wizard is replaced by a plain explanation of who becomes what
+* Changed: Sync now reports how many people were suggested for the team
+* Nothing is demoted. Team members created by earlier versions keep their roles
+* Changed: Sync now only creates accounts for WordPress users in the enabled roles, the same filter the widget uses, and reports how many were left out
+* New: Creating an account from WordPress lets you choose where the workspace lives (Europe, United States or Australia). Signing in continues to the account's existing region
+* Changed: On the Access page, "Logged-in WordPress users" is shown as a WordPress-only restriction next to the project's own visibility, with a "Use project visibility" button that checks the latest dashboard settings before removing it. Changing visibility no longer overwrites a sign-in requirement saved on the dashboard
 
 = 2.1.2 =
 * Fixed: The eye button in the Feedback inbox now opens the selected comment on its page. Everyone / Team only has a separate, labeled visibility button.

@@ -3,13 +3,13 @@
 
 const { useState } = wp.element;
 import { api, cfg } from "./api";
-import { ChoiceCard, Chip, Segmented, SettingsSection, Icon, Notice, useSave } from "./ui";
+import { Button, ChoiceCard, Chip, Segmented, SettingsSection, Icon, Notice, useSave } from "./ui";
 import { Frame } from "./Frame";
 
 export const VISIBILITY_OPTIONS = [
   { key: "everyone", title: "Everyone who visits", description: "The widget loads for every visitor of the live site." },
   { key: "link", title: "Only with the link", description: "Loads when the address ends in ?feedback=true. Works with caching." },
-  { key: "wp", title: "Logged-in WordPress users", description: "Only people signed in to this WordPress site." },
+  { key: "wp", title: "Logged-in WordPress users", description: "A WordPress-only restriction. Hides the widget from other visitors, even if the project allows them." },
 ];
 
 const COMMENT_OPTIONS = [
@@ -31,7 +31,7 @@ const normalizeRegMode = (mode) => (mode === "closed" ? "invite" : mode || "open
 export function visibilityPreview(visibility, roles, allRoles) {
   const total = (allRoles || []).length;
   const picked = (roles || []).length;
-  if (visibility === "everyone") return "Visitors see the widget on every page and can start commenting straight away.";
+  if (visibility === "everyone") return "Visitors see the widget on every page. Who can leave feedback is set separately below.";
   if (visibility === "link") return "Visitors see nothing. Anyone you send the ?feedback=true link to sees the widget.";
   const who = picked === 0 || picked === total ? "any role" : picked + " selected " + (picked === 1 ? "role" : "roles");
   return `Only logged-in WordPress users with ${who} see the widget. Other visitors see nothing.`;
@@ -39,7 +39,7 @@ export function visibilityPreview(visibility, roles, allRoles) {
 
 function commentPreview(mode, regMode) {
   const reg = {
-    open: "anyone can create an account from the widget",
+    open: "anyone can create an account from the widget without approval",
     invite: "only people you invite can sign in",
     request: "new people ask for access and you approve them under People",
   }[normalizeRegMode(regMode)];
@@ -50,9 +50,13 @@ function commentPreview(mode, regMode) {
   }[mode];
 }
 
+/** Shows shared project access rules together with the plugin's local WordPress restriction. */
 export function AccessPage() {
   const save = useSave();
   const [visibility, setVisibility] = useState(cfg.access.visibility);
+  const [projectVisibility, setProjectVisibility] = useState(cfg.access.projectVisibility || null);
+  const [refreshError, setRefreshError] = useState(cfg.access.refreshError || "");
+  const [visibilitySaved, setVisibilitySaved] = useState(false);
   const [roles, setRoles] = useState(cfg.access.roles || []);
   const [commentMode, setCommentMode] = useState(cfg.access.commentMode);
   const [regMode, setRegMode] = useState(normalizeRegMode(cfg.access.regMode));
@@ -64,18 +68,24 @@ export function AccessPage() {
 
   const persist = (data) =>
     save
-      .run(() => api("save_access", data))
-      .then((d) => { if (d && d.jsApi) setJsApi(d.jsApi); })
+      .run(async () => {
+        const result = await api("save_access", data);
+        if (result?.jsApi) setJsApi(result.jsApi);
+        if (result?.visibility) setVisibility(result.visibility);
+        if ((data.visibility || data.commentMode || data.regMode) && result?.projectVisibility) {
+          setProjectVisibility(result.projectVisibility);
+          setRefreshError("");
+          if (result.regMode) setRegMode(normalizeRegMode(result.regMode));
+        }
+        if (result?.commentMode) setCommentMode(result.commentMode);
+        if (data.visibility && result?.visibility) setVisibilitySaved(true);
+        return result;
+      })
       .catch((e) => setError(e.message));
 
   const pickVisibility = (v) => {
-    setVisibility(v);
-    let next = commentMode;
-    if (v !== "wp" && commentMode === "wpauto") {
-      next = "signedin";
-      setCommentMode(next);
-    }
-    persist({ visibility: v, commentMode: next });
+    // A visibility change must not overwrite a newer sign-in requirement saved on the dashboard.
+    persist({ visibility: v });
   };
   const toggleRole = (slug) => {
     // Empty list means "all roles"; expand it before toggling one off
@@ -103,12 +113,29 @@ export function AccessPage() {
   return (
     <Frame cfg={cfg} title="Access" save={save}>
       {error && <Notice onClose={() => setError("")}>{error}</Notice>}
+      {refreshError && <Notice>{refreshError}</Notice>}
       <div className="sc-settings">
-        <SettingsSection title="Who sees the widget" description="Decides when the feedback widget loads on your live site. Pick the narrowest option that still reaches your reviewers.">
+        <SettingsSection title="Who sees the widget" description="Everyone and link visibility sync with the project dashboard. WordPress-only visibility adds a local restriction that you manage here.">
           <div className="sc-stack">
+            {visibility === "wp" && (
+              <div className="sc-stack-sm" role="status">
+                <div className="sc-preview sc-preview-warn">
+                  <Icon name="lock" size={16} stroke={1.8} />
+                  <span><strong>WordPress is hiding the widget from other visitors.</strong>{" "}
+                  This plugin only loads it for the WordPress users selected below. Dashboard settings cannot remove this local restriction, and visitors cannot reach Simple Commenter registration until the widget loads.</span>
+                </div>
+                <div className="sc-small sc-muted">
+                  {projectVisibility
+                    ? <>Project visibility: {projectVisibility === "link" ? "only with the feedback link" : "everyone who visits"}. </>
+                    : "The current project visibility is unavailable. "}
+                  The button below checks the latest dashboard settings before removing the WordPress sign-in restriction. After changing visibility, clear any WordPress or CDN page cache so visitors receive the updated page.
+                </div>
+                <div><Button variant="outline" size="sm" loading={save.state === "saving"} onClick={() => pickVisibility("project")}>Use project visibility</Button></div>
+              </div>
+            )}
             <div className="sc-grid3">
               {VISIBILITY_OPTIONS.map((o) => (
-                <ChoiceCard key={o.key} title={o.title} description={o.description} selected={visibility === o.key} onClick={() => pickVisibility(o.key)} />
+                <ChoiceCard key={o.key} title={o.title} description={o.description} selected={visibility === o.key} disabled={save.state === "saving"} onClick={() => pickVisibility(o.key)} />
               ))}
             </div>
             {visibility === "wp" && (
@@ -122,6 +149,7 @@ export function AccessPage() {
               </div>
             )}
             <div className="sc-preview"><Icon name="eye" size={14} stroke={1.8} />{visibilityPreview(visibility, roles, allRoles)}</div>
+            {visibilitySaved && <div className="sc-preview">Visibility saved. Clear any WordPress or CDN page cache so visitors receive the updated page.</div>}
           </div>
         </SettingsSection>
 

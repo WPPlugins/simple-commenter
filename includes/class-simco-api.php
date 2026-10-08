@@ -102,16 +102,28 @@ class Simco_API {
      * @param string $password User password
      * @param string $company Company name
      * @param string $site_url WordPress site URL
+     * @param string $signup_region New workspace home, defaulting to EU for legacy callers
+     * @param string|null $signup_operation Stable browser operation for safe signup retries
      * @return array Response data
      */
-    public function register($email, $password, $company, $site_url) {
+    public function register($email, $password, $company, $site_url, $signup_region = 'eu', $signup_operation = null) {
+        if (!in_array($signup_region, array('eu', 'us', 'au'), true)) {
+            return array('error' => 'Choose a valid workspace region.');
+        }
         return $this->request('/external/register', 'POST', array(
             'email' => $email,
             'password' => $password,
             'company' => $company,
             'siteUrl' => $site_url,
             'source' => 'wordpress',
+            'signupRegionId' => $signup_region,
+            'signupOperationId' => $signup_operation,
         ), false);
+    }
+
+    /** Public signup capabilities never need the connected account's integration credential. */
+    public function get_signup_regions() {
+        return $this->request('/users/signup-regions', 'GET', null, false);
     }
 
     /**
@@ -403,6 +415,42 @@ class Simco_API {
     }
 
     /**
+     * WordPress users suggested for the team (administrators and management
+     * roles the sync found) that the owner has not decided on yet
+     *
+     * @param string $domain_id Domain ID, limits the list to this project
+     * @return array Suggestions list
+     */
+    public function get_member_suggestions($domain_id = '') {
+        $query = !empty($domain_id) ? '?domainId=' . urlencode($domain_id) : '';
+        return $this->request('/external/members/suggestions' . $query, 'GET');
+    }
+
+    /**
+     * Give a suggested person a seat
+     *
+     * @param string $suggestion_id Suggestion ID
+     * @param string $role "user" (Admin) or "team" (Team Lead)
+     * @return array Response with the new member
+     */
+    public function approve_member_suggestion($suggestion_id, $role) {
+        return $this->request('/external/members/suggestions', 'POST', array(
+            'id' => $suggestion_id,
+            'role' => $role,
+        ));
+    }
+
+    /**
+     * Keep a suggested person as a client
+     *
+     * @param string $suggestion_id Suggestion ID
+     * @return array Response
+     */
+    public function dismiss_member_suggestion($suggestion_id) {
+        return $this->request('/external/members/suggestions?id=' . urlencode($suggestion_id), 'DELETE');
+    }
+
+    /**
      * Get client token for auto-login
      *
      * @param string $domain_id Domain ID
@@ -538,15 +586,22 @@ class Simco_API {
      * @param string $code 6-digit registration code
      * @param string $company Company name
      * @param string $site_url WordPress site URL
+     * @param string $signup_region New workspace home, defaulting to EU for legacy callers
+     * @param string|null $signup_operation Stable browser operation for safe signup retries
      * @return array Response with token and account data
      */
-    public function verify_register_code($email, $code, $company, $site_url) {
+    public function verify_register_code($email, $code, $company, $site_url, $signup_region = 'eu', $signup_operation = null) {
+        if (!in_array($signup_region, array('eu', 'us', 'au'), true)) {
+            return array('error' => 'Choose a valid workspace region.');
+        }
         return $this->request('/external/register-code/verify', 'POST', array(
             'email' => $email,
             'code' => $code,
             'company' => $company,
             'siteUrl' => $site_url,
             'source' => 'wordpress',
+            'signupRegionId' => $signup_region,
+            'signupOperationId' => $signup_operation,
         ), false);
     }
 
