@@ -10,7 +10,7 @@ import { signupRegionOptions, signupGoogleUrl, signupOperationId as retainSignup
 
 export function SetupPage() {
   const [step, setStep] = useState(() => {
-    if (!cfg.connected) return "connect";
+    if (!cfg.connected || cfg.tokenDead) return "connect";
     if (!cfg.hasProject) return "project";
     if (cfg.onboardingPending) return "wizard";
     return "project";
@@ -202,6 +202,10 @@ function Connect() {
         <h2>Your clients leave notes right on the page. You answer from here.</h2>
         <p>Connect this site to Simple Commenter, or start a trial and this site becomes your first project.</p>
       </div>
+
+      {cfg.tokenDead && (
+        <Notice>Simple Commenter no longer accepts this site's connection, so feedback and settings cannot load here. Sign in again to reconnect.</Notice>
+      )}
 
       <Card className="sc-connect-card">
         <Segmented

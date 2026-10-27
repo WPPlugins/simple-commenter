@@ -34,6 +34,7 @@ const FEATURES = [
   ["drawing", "Drawing tools", "Reviewers can circle and draw on the page before posting."],
   ["screenshots", "Screenshots", "Every comment captures the screen as the reviewer saw it."],
   ["uploads", "File uploads", "Attach images and PDFs to comments and replies."],
+  ["textHighlights", "Highlight text", "Click a word or drag across text to comment on exactly those words."],
   ["commentTitle", "Comment titles", "A short title field above the comment text."],
   ["metaData", "Technical details", "Browser, viewport and page data on every comment."],
   ["minimized", "Start minimized", "The widget opens collapsed until someone clicks it."],

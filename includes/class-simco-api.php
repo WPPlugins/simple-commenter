@@ -12,6 +12,11 @@ if (!defined('ABSPATH')) {
 class Simco_API {
 
     /**
+     * The API's answer for a token that no longer exists or was revoked
+     */
+    const DEAD_TOKEN_CODE = 'integration_token_invalid';
+
+    /**
      * API base URL
      */
     private $base_url;
@@ -36,6 +41,19 @@ class Simco_API {
     }
 
     /**
+     * True once the API has said the stored token no longer exists or was
+     * revoked. Nothing is sent with it again until someone signs in, which
+     * clears the mark (Simco_Settings::save_connection()).
+     *
+     * @return bool
+     */
+    public function is_token_dead() {
+        $token = $this->get_token();
+        $dead = get_option('simco_dead_token', '');
+        return $token !== '' && $dead !== '' && hash_equals($dead, hash('sha256', $token));
+    }
+
+    /**
      * Make API request
      *
      * @param string $endpoint API endpoint
@@ -57,6 +75,13 @@ class Simco_API {
 
         // Add integration token if available and requested
         if ($use_token && $this->get_token()) {
+            if ($this->is_token_dead()) {
+                return array(
+                    'error' => 'Simple Commenter no longer accepts this site\'s connection. Sign in again to reconnect.',
+                    'code' => 401,
+                    'api_code' => self::DEAD_TOKEN_CODE,
+                );
+            }
             $args['headers']['X-Integration-Token'] = $this->get_token();
         }
 
@@ -83,6 +108,9 @@ class Simco_API {
 
         // Handle error responses
         if ($response_code >= 400) {
+            if (intval($response_code) === 401 && isset($data['code']) && $data['code'] === self::DEAD_TOKEN_CODE && isset($args['headers']['X-Integration-Token'])) {
+                update_option('simco_dead_token', hash('sha256', $args['headers']['X-Integration-Token']));
+            }
             return array(
                 'error' => isset($data['error']) ? $data['error'] : (isset($data['message']) ? $data['message'] : 'Simple Commenter API returned HTTP ' . intval($response_code)),
                 'code' => $response_code,

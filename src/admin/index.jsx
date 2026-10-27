@@ -10,7 +10,7 @@ import { AccountPage } from "./Account";
 import { WidgetPage } from "./Widget";
 
 function App() {
-  const ready = cfg.connected && cfg.hasProject;
+  const ready = cfg.connected && cfg.hasProject && !cfg.tokenDead;
   if (!ready || (cfg.onboardingPending && cfg.page === "feedback")) return <SetupPage />;
   switch (cfg.page) {
     case "widget":

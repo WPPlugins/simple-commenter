@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,13 @@ The admin app is built from human-readable source shipped in the plugin under `s
 5. Team and client management
 
 == Changelog ==
+
+= 2.2.2 =
+* Faster: The admin-bar feedback count and the dashboard Feedback widget share one request for the whole site every five minutes, instead of one request per signed-in user plus one on every dashboard view. A status change in the Feedback inbox shows on the next page view
+
+= 2.2.1 =
+* Fixed: When Simple Commenter no longer accepts the site's connection (it was disconnected elsewhere or the account was removed), the plugin stops calling it on every page view. WordPress admin shows a notice and the plugin pages ask you to sign in again to reconnect. Signing in again turns everything back on
+* New: The Widget page has a Highlight text switch for commenting on exactly the words someone selects
 
 = 2.2.0 =
 * Changed: User sync never hands out a seat on its own. Everyone who uses the widget becomes a client of the project. WordPress administrators and roles with management permission are listed under People as suggested team members, and you approve them as Admin or Team Lead or keep them as clients

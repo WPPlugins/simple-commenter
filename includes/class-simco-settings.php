@@ -125,6 +125,8 @@ class Simco_Settings {
     public function save_connection($token, $account_info) {
         update_option('simco_integration_token', $token);
         update_option('simco_account_info', $account_info);
+        // Signing in again can return the same token, so the mark goes either way
+        delete_option('simco_dead_token');
 
         // Clear caches
         delete_transient('simco_account_cache');
@@ -159,6 +161,7 @@ class Simco_Settings {
      */
     public function clear_all() {
         delete_option('simco_integration_token');
+        delete_option('simco_dead_token');
         delete_option('simco_domain_id');
         delete_option('simco_project_id');
         delete_option('simco_settings');
@@ -407,7 +410,6 @@ class Simco_Settings {
      */
     public function save_seen_at($user_id, $timestamp) {
         update_user_meta($user_id, 'simco_seen_at', (int) $timestamp);
-        delete_transient('simco_unseen_count_' . $user_id);
     }
 
     /**

@@ -16,6 +16,11 @@ class Simco_Admin {
     const PAGE_SLUG = 'simple-commenter';
 
     /**
+     * Transient holding the site's latest feedback (see get_recent_feedback)
+     */
+    const RECENT_FEEDBACK_CACHE = 'simco_recent_feedback';
+
+    /**
      * API client instance
      */
     private $api;
@@ -44,6 +49,7 @@ class Simco_Admin {
         add_action('admin_enqueue_scripts', array($this, 'enqueue_assets'));
         add_action('wp_dashboard_setup', array($this, 'add_dashboard_widget'));
         add_action('admin_bar_menu', array($this, 'add_admin_bar_item'), 90);
+        add_action('admin_notices', array($this, 'render_dead_token_notice'));
         add_filter('plugin_action_links_' . plugin_basename(SIMCO_PLUGIN_DIR . 'simple-commenter.php'), array($this, 'plugin_action_links'));
 
         // AJAX handlers
@@ -141,6 +147,26 @@ class Simco_Admin {
     }
 
     /**
+     * Admin notice while the API refuses this site's token. The plugin's own
+     * pages show the sign-in form instead.
+     */
+    public function render_dead_token_notice() {
+        if (!$this->api->is_token_dead() || !$this->settings->current_user_can_manage()) {
+            return;
+        }
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if ($screen && strpos($screen->id, self::PAGE_SLUG) !== false) {
+            return;
+        }
+        printf(
+            '<div class="notice notice-error"><p>%s <a href="%s">%s</a></p></div>',
+            esc_html__('Simple Commenter no longer accepts this site\'s connection, so feedback and settings cannot load in WordPress.', 'simple-commenter'),
+            esc_url(admin_url('admin.php?page=' . self::PAGE_SLUG)),
+            esc_html__('Sign in again to reconnect', 'simple-commenter')
+        );
+    }
+
+    /**
      * WordPress dashboard widget: status counts + latest three comments
      */
     public function add_dashboard_widget() {
@@ -151,15 +177,14 @@ class Simco_Admin {
     }
 
     public function render_dashboard_widget() {
-        $domain_id = $this->settings->get_domain_id();
-        $result = $this->api->get_comments($domain_id, '', 3, 0);
-        if (isset($result['error'])) {
+        $recent = $this->get_recent_feedback();
+        if ($recent === null) {
             echo '<p>' . esc_html__('Could not reach Simple Commenter right now.', 'simple-commenter') . '</p>';
             return;
         }
-        $statuses = isset($result['statuses']) ? $result['statuses'] : array();
-        $counts = isset($result['statusCounts']) ? $result['statusCounts'] : array();
-        $comments = isset($result['comments']) ? $result['comments'] : array();
+        $statuses = $recent['statuses'];
+        $counts = $recent['statusCounts'];
+        $comments = $recent['latest'];
         $unseen = $this->get_unseen_count(get_current_user_id());
         $inbox_url = admin_url('admin.php?page=' . self::PAGE_SLUG);
         ?>
@@ -194,7 +219,7 @@ class Simco_Admin {
     }
 
     /**
-     * Count comments newer than this user's seen cursor (cached 5 minutes)
+     * Count this user's unseen comments among the site's latest 50
      *
      * @param int $user_id WordPress user ID
      * @return int
@@ -203,23 +228,63 @@ class Simco_Admin {
         if (!$this->is_ready()) {
             return 0;
         }
-        $cache_key = 'simco_unseen_count_' . $user_id;
-        $cached = get_transient($cache_key);
-        if ($cached !== false) {
-            return (int) $cached;
+        $recent = $this->get_recent_feedback();
+        if ($recent === null) {
+            return 0;
         }
         $seen_at = $this->settings->get_seen_at($user_id);
-        $result = $this->api->get_comments($this->settings->get_domain_id(), '', 50, 0);
         $count = 0;
-        if (!isset($result['error']) && !empty($result['comments'])) {
-            foreach ($result['comments'] as $c) {
-                if (!empty($c['date']) && strtotime($c['date']) > $seen_at) {
-                    $count++;
-                }
+        foreach ($recent['dates'] as $date) {
+            if (strtotime($date) > $seen_at) {
+                $count++;
             }
         }
-        set_transient($cache_key, $count, 5 * MINUTE_IN_SECONDS);
         return $count;
+    }
+
+    /**
+     * The site's latest feedback, shared by every WordPress user (cached 5 minutes)
+     *
+     * One request serves each user's admin-bar count and the dashboard widget,
+     * instead of one request per user plus one per dashboard view. Comment
+     * updates from the inbox clear it.
+     *
+     * @return array|null statuses, statusCounts, latest (3 comments) and dates (50), or null when unreachable
+     */
+    private function get_recent_feedback() {
+        $domain_id = $this->settings->get_domain_id();
+        $cached = get_transient(self::RECENT_FEEDBACK_CACHE);
+        if (is_array($cached) && isset($cached['domainId']) && $cached['domainId'] === $domain_id) {
+            return empty($cached['unavailable']) ? $cached : null;
+        }
+        $result = $this->api->get_comments($domain_id, '', 50, 0);
+        if (isset($result['error'])) {
+            // Held briefly, so an outage does not add a request to every admin page view
+            set_transient(self::RECENT_FEEDBACK_CACHE, array('domainId' => $domain_id, 'unavailable' => true), MINUTE_IN_SECONDS);
+            return null;
+        }
+        $comments = isset($result['comments']) && is_array($result['comments']) ? array_values($result['comments']) : array();
+        $recent = array(
+            'domainId' => $domain_id,
+            'statuses' => isset($result['statuses']) ? $result['statuses'] : array(),
+            'statusCounts' => isset($result['statusCounts']) ? $result['statusCounts'] : array(),
+            'latest' => array(),
+            'dates' => array(),
+        );
+        foreach ($comments as $index => $c) {
+            if ($index < 3) {
+                $recent['latest'][] = array(
+                    'commentNumber' => isset($c['commentNumber']) ? $c['commentNumber'] : 0,
+                    'text' => isset($c['text']) ? $c['text'] : '',
+                    'status' => isset($c['status']) ? $c['status'] : '',
+                );
+            }
+            if (!empty($c['date'])) {
+                $recent['dates'][] = $c['date'];
+            }
+        }
+        set_transient(self::RECENT_FEEDBACK_CACHE, $recent, 5 * MINUTE_IN_SECONDS);
+        return $recent;
     }
 
     /**
@@ -338,6 +403,7 @@ class Simco_Admin {
                 'wordpress' => SIMCO_PLUGIN_URL . 'assets/img/wordpress.svg',
             ),
             'connected' => $connected,
+            'tokenDead' => $this->api->is_token_dead(),
             'hasProject' => !empty($project_id),
             'canManage' => $can_manage,
             'isAdmin' => $wp_user_is_admin,
@@ -385,6 +451,7 @@ class Simco_Admin {
                 'drawing' => !isset($domain_settings['drawing']) || $domain_settings['drawing'],
                 'screenshots' => !isset($domain_settings['screenshots']) || $domain_settings['screenshots'],
                 'uploads' => !isset($domain_settings['uploads']) || $domain_settings['uploads'],
+                'textHighlights' => !isset($domain_settings['textHighlights']) || $domain_settings['textHighlights'],
                 'commentTitle' => !empty($domain_settings['commentTitle']),
                 'metaData' => !isset($domain_settings['metaData']) || $domain_settings['metaData'],
                 'minimized' => !empty($domain_settings['minimized']),
@@ -1627,6 +1694,7 @@ class Simco_Admin {
             return;
         }
 
+        delete_transient(self::RECENT_FEEDBACK_CACHE);
         wp_send_json_success($result);
     }
 
