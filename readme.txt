@@ -4,7 +4,7 @@ Tags: feedback, website feedback, client feedback, visual feedback, annotations
 Requires at least: 5.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.2
+Stable tag: 2.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -111,7 +111,7 @@ Simple Commenter focuses on simplicity that clients actually appreciate:
 * No mandatory client registration
 * Lightweight script that won't slow your site
 * Manage everything from WordPress admin
-* Affordable pricing with lifetime deal options
+* Unlimited clients on every plan
 
 = Is there a free trial? =
 
@@ -163,6 +163,14 @@ The admin app is built from human-readable source shipped in the plugin under `s
 5. Team and client management
 
 == Changelog ==
+
+= 2.2.3 =
+* Changed: A calmer comment card in the Feedback inbox. The comment's text comes first, tags show only when there are some, and Add tag and the comment's number are in the menu with the three dots
+* Changed: A comment only your team can see has a blue line on top. Point at the line to read what it means
+* Fixed: WordPress users who do not manage the plugin no longer see team-only comments, Dev briefs or console errors in the Feedback inbox, the admin bar or the dashboard widget. They see what a client sees
+* Fixed: Someone whose confirmation as the account owner no longer counts on this site gets the "Sign in as account owner" button back on the Account page
+* Fixed: The list of the site's WordPress users is on the plugin's pages only for people who manage the plugin
+* Fixed: The setup wizard saves the choice it shows under "Who should see the widget?", also when you press Continue without a click on it
 
 = 2.2.2 =
 * Faster: The admin-bar feedback count and the dashboard Feedback widget share one request for the whole site every five minutes, instead of one request per signed-in user plus one on every dashboard view. A status change in the Feedback inbox shows on the next page view

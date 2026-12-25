@@ -583,44 +583,27 @@ function CommentCard({ comment: c, statuses, statusMap, tags, flags, unseen, arc
   return (
     <article className="sc-comment" data-comment-id={c.id}>
       {teamOnly && (
-        <div className="sc-teamonly"><Icon name="eye" size={13} stroke={1.6} />Only the team sees this comment</div>
+        <div className="sc-teamline" role="note" tabIndex={0} title="Only the team sees this comment"><span><Icon name="users" size={12} stroke={1.8} />Team only</span></div>
       )}
 
       <div className="sc-comment-head">
-        <div className="sc-comment-body">
-          {c.title && <div className="sc-comment-title">{c.title}</div>}
-          <div className="sc-comment-text" dangerouslySetInnerHTML={{ __html: html }} />
-        </div>
-        {unseen && <span className="sc-newpill" title="New since your last visit">New</span>}
-        <div className="sc-anchor">
-          <button type="button" className="sc-iconbtn" aria-label="More" onClick={() => setMenu(menu === "menu" ? null : "menu")}>
-            <Icon name="dots" size={18} stroke={1.6} />
-          </button>
-          <Panel open={menu === "menu"} onClose={() => setMenu(null)} align="right" width={190}>
-            <MenuItem icon="copy" onClick={copyLink}>Copy link</MenuItem>
-            <MenuItem icon="external" onClick={() => { setMenu(null); window.open(siteLink(c), "_blank"); }}>View on site</MenuItem>
-            <MenuItem icon="code" onClick={() => { setTechOpen(!techOpen); setMenu(null); }}>Technical info</MenuItem>
-            {cfg.canManage && flags.modern && !archivedView && <MenuItem icon="archive" onClick={() => { setMenu(null); onArchive(c, true); }}>Archive</MenuItem>}
-            {cfg.canManage && flags.modern && archivedView && <MenuItem icon="archive" onClick={() => { setMenu(null); onArchive(c, false); }}>Restore</MenuItem>}
-          </Panel>
-        </div>
-      </div>
-
-      {/* tags row */}
-      {flags.tags && (
-        <div className="sc-comment-tags">
-          {(c.tags || []).map((t) => {
-            const def = tags.find((x) => x.name === t);
-            return (
-              <button key={t} type="button" className="sc-tag" style={def ? { color: def.hex, background: def.hex + "1A" } : undefined} title="Remove tag" onClick={() => setTags((c.tags || []).filter((x) => x !== t))}>
-                #{t}
-              </button>
-            );
-          })}
+        <div className="sc-comment-tools">
+          {unseen && <span className="sc-newpill" title="New since your last visit">New</span>}
           <div className="sc-anchor">
-            <button type="button" className="sc-adder" onClick={() => setMenu(menu === "tags" ? null : "tags")}>#&nbsp;Add tag</button>
-            <Panel open={menu === "tags"} onClose={() => setMenu(null)} width={220}>
-              <span className="sc-eyebrow sc-panel-eyebrow">Tags</span>
+            <button type="button" className="sc-iconbtn" aria-label="More" onClick={() => setMenu(menu === "menu" ? null : "menu")}>
+              <Icon name="dots" size={18} stroke={1.6} />
+            </button>
+            <Panel open={menu === "menu"} onClose={() => setMenu(null)} align="right" width={190}>
+              <span className="sc-panel-title">Comment #{c.commentNumber}</span>
+              <MenuItem icon="copy" onClick={copyLink}>Copy link</MenuItem>
+              <MenuItem icon="external" onClick={() => { setMenu(null); window.open(siteLink(c), "_blank"); }}>View on site</MenuItem>
+              <MenuItem icon="code" onClick={() => { setTechOpen(!techOpen); setMenu(null); }}>Technical info</MenuItem>
+              {flags.tags && <MenuItem icon="hash" onClick={() => setMenu("tags")}>Add tag</MenuItem>}
+              {cfg.canManage && flags.modern && !archivedView && <MenuItem icon="archive" onClick={() => { setMenu(null); onArchive(c, true); }}>Archive</MenuItem>}
+              {cfg.canManage && flags.modern && archivedView && <MenuItem icon="archive" onClick={() => { setMenu(null); onArchive(c, false); }}>Restore</MenuItem>}
+            </Panel>
+            <Panel open={menu === "tags"} onClose={() => setMenu(null)} align="right" width={220}>
+              <span className="sc-panel-title">Add tag</span>
               {tags.filter((t) => !(c.tags || []).includes(t.name)).map((t) => (
                 <MenuItem key={t.name} onClick={() => { setTags([...(c.tags || []), t.name]); setMenu(null); }}>
                   <span className="sc-dot" style={{ background: t.hex, marginRight: 8 }} />#{t.name}
@@ -634,6 +617,22 @@ function CommentCard({ comment: c, statuses, statusMap, tags, flags, unseen, arc
               )}
             </Panel>
           </div>
+        </div>
+        {c.title && <div className="sc-comment-title">{c.title}</div>}
+        <div className="sc-comment-text" dangerouslySetInnerHTML={{ __html: html }} />
+      </div>
+
+      {/* Few comments have a tag, so there is no row until one does */}
+      {flags.tags && (c.tags || []).length > 0 && (
+        <div className="sc-comment-tags">
+          {c.tags.map((t) => {
+            const def = tags.find((x) => x.name === t);
+            return (
+              <button key={t} type="button" className="sc-tag" style={def ? { color: def.hex, background: def.hex + "1A" } : undefined} title="Remove tag" onClick={() => setTags(c.tags.filter((x) => x !== t))}>
+                #{t}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -803,7 +802,7 @@ function CommentCard({ comment: c, statuses, statusMap, tags, flags, unseen, arc
             {PRIO_LABEL[c.priority || "normal"]}
             <Icon name="chevronDown" size={12} stroke={2} className="sc-faded" />
           </button>
-          <span className="sc-mono sc-muted">#{c.commentNumber} · {timeAgo(c.date)}</span>
+          <span className="sc-mono sc-muted">{timeAgo(c.date)}</span>
           <Panel open={menu === "prio"} onClose={() => setMenu(null)} up width={176}>
             <span className="sc-eyebrow sc-panel-eyebrow">Priority</span>
             {PRIORITIES.map((p) => (

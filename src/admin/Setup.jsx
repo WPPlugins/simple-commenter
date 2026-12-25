@@ -454,9 +454,22 @@ function Wizard() {
   const tier = (cfg.account && cfg.account.tier) || "";
   const syncLocked = tier === "solo";
   const project = cfg.project || {};
+  const [savedVisibility, setSavedVisibility] = useState(cfg.access.visibility);
   const saveVisibility = (v) => {
     setVisibility(v);
-    save.run(() => api("save_access", { visibility: v })).catch((e) => setError(e.message));
+    setSavedVisibility(v);
+    return save.run(() => api("save_access", { visibility: v })).catch((e) => {
+      setSavedVisibility(savedVisibility);
+      setError(e.message);
+    });
+  };
+  // Step 2 shows a safer choice than a new project has. Leaving the step keeps what it shows.
+  const leaveStep = async () => {
+    if (step === 2 && visibility !== savedVisibility) await saveVisibility(visibility);
+  };
+  const goTo = (next) => {
+    leaveStep();
+    setStep(next);
   };
   const toggleSync = (on) => {
     if (syncLocked) return;
@@ -478,6 +491,7 @@ function Wizard() {
   const finish = async (skipped) => {
     setFinishing(true);
     try {
+      await leaveStep();
       await api("complete_onboarding", { skipped: skipped ? "true" : "false" });
       window.location.href = cfg.pageUrls.feedback;
     } catch (e) {
@@ -495,7 +509,7 @@ function Wizard() {
       </div>
       <div className="sc-wizard-steps">
         {STEPS.map((label, i) => (
-          <button key={label} type="button" className={cx("sc-wizard-step", i + 1 <= step && "sc-wizard-step-done", i + 1 === step && "sc-wizard-step-current")} onClick={() => setStep(i + 1)}>
+          <button key={label} type="button" className={cx("sc-wizard-step", i + 1 <= step && "sc-wizard-step-done", i + 1 === step && "sc-wizard-step-current")} onClick={() => goTo(i + 1)}>
             <span className="sc-wizard-bar" />
             <span className="sc-wizard-label">{label}</span>
           </button>
@@ -571,11 +585,11 @@ function Wizard() {
       </div>
       <div className="sc-wizard-foot">
         <div className="sc-row">
-          {step > 1 && <Button variant="outline" size="sm" onClick={() => setStep(step - 1)}>Back</Button>}
+          {step > 1 && <Button variant="outline" size="sm" onClick={() => goTo(step - 1)}>Back</Button>}
           <SaveChip save={save} />
         </div>
         {step < 5 ? (
-          <Button size="sm" onClick={() => setStep(step + 1)}>{step === 1 ? "Get started" : "Continue"}</Button>
+          <Button size="sm" onClick={() => goTo(step + 1)}>{step === 1 ? "Get started" : "Continue"}</Button>
         ) : (
           <Button size="sm" loading={finishing} onClick={() => finish(false)}>Finish setup</Button>
         )}

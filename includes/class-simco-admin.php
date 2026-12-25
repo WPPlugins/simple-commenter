@@ -19,6 +19,7 @@ class Simco_Admin {
      * Transient holding the site's latest feedback (see get_recent_feedback)
      */
     const RECENT_FEEDBACK_CACHE = 'simco_recent_feedback';
+    const CLIENT_FEEDBACK_CACHE = 'simco_recent_feedback_client';
 
     /**
      * API client instance
@@ -243,24 +244,40 @@ class Simco_Admin {
     }
 
     /**
+     * Whose view of the feedback the current user gets
+     *
+     * Every signed-in WordPress user can open the inbox. The ones who do not
+     * manage the plugin read what a client reads: no team-only comments, and no
+     * Dev brief or console errors on the others.
+     *
+     * @return array Filter for the API, empty for people who manage the plugin
+     */
+    private function audience_filter() {
+        return $this->settings->current_user_can_manage() ? array() : array('audience' => 'client');
+    }
+
+    /**
      * The site's latest feedback, shared by every WordPress user (cached 5 minutes)
      *
      * One request serves each user's admin-bar count and the dashboard widget,
-     * instead of one request per user plus one per dashboard view. Comment
-     * updates from the inbox clear it.
+     * instead of one request per user plus one per dashboard view. People who
+     * do not manage the plugin share a copy of their own. Comment updates from
+     * the inbox clear both.
      *
      * @return array|null statuses, statusCounts, latest (3 comments) and dates (50), or null when unreachable
      */
     private function get_recent_feedback() {
         $domain_id = $this->settings->get_domain_id();
-        $cached = get_transient(self::RECENT_FEEDBACK_CACHE);
+        $audience = $this->audience_filter();
+        $cache = $audience ? self::CLIENT_FEEDBACK_CACHE : self::RECENT_FEEDBACK_CACHE;
+        $cached = get_transient($cache);
         if (is_array($cached) && isset($cached['domainId']) && $cached['domainId'] === $domain_id) {
             return empty($cached['unavailable']) ? $cached : null;
         }
-        $result = $this->api->get_comments($domain_id, '', 50, 0);
+        $result = $this->api->get_comments($domain_id, '', 50, 0, $audience);
         if (isset($result['error'])) {
             // Held briefly, so an outage does not add a request to every admin page view
-            set_transient(self::RECENT_FEEDBACK_CACHE, array('domainId' => $domain_id, 'unavailable' => true), MINUTE_IN_SECONDS);
+            set_transient($cache, array('domainId' => $domain_id, 'unavailable' => true), MINUTE_IN_SECONDS);
             return null;
         }
         $comments = isset($result['comments']) && is_array($result['comments']) ? array_values($result['comments']) : array();
@@ -283,7 +300,7 @@ class Simco_Admin {
                 $recent['dates'][] = $c['date'];
             }
         }
-        set_transient(self::RECENT_FEEDBACK_CACHE, $recent, 5 * MINUTE_IN_SECONDS);
+        set_transient($cache, $recent, 5 * MINUTE_IN_SECONDS);
         return $recent;
     }
 
@@ -482,7 +499,8 @@ class Simco_Admin {
             'docsUrl' => 'https://www.simplecommenter.com/docs/installation/wordpress',
             'supportUrl' => 'https://www.simplecommenter.com/support',
             'freeToolUrl' => 'https://www.simplecommenter.com/tools/free-website-feedback-tool',
-            'wpUsers' => $this->get_wordpress_users(),
+            // Every account's email address: only for people who manage the plugin
+            'wpUsers' => $can_manage ? $this->get_wordpress_users() : array(),
         );
     }
 
@@ -896,6 +914,12 @@ class Simco_Admin {
             }
             wp_send_json_error(array('message' => $message));
             return;
+        }
+
+        // An owner confirmation that no longer counts on this site gives its button back
+        if (isset($result['role']) && $result['role'] !== 'owner') {
+            delete_user_meta($facts['user']->ID, 'simco_owner_verified');
+            delete_user_meta($facts['user']->ID, 'simco_owner_verified_at');
         }
 
         wp_send_json_success($result);
@@ -1628,7 +1652,7 @@ class Simco_Admin {
         );
         // phpcs:enable WordPress.Security.NonceVerification.Missing
 
-        $result = $this->api->get_comments($domain_id, $status, $limit, $offset, $filters);
+        $result = $this->api->get_comments($domain_id, $status, $limit, $offset, $filters + $this->audience_filter());
 
         if (isset($result['error'])) {
             wp_send_json_error(array('message' => $result['error']));
@@ -1695,6 +1719,7 @@ class Simco_Admin {
         }
 
         delete_transient(self::RECENT_FEEDBACK_CACHE);
+        delete_transient(self::CLIENT_FEEDBACK_CACHE);
         wp_send_json_success($result);
     }
 

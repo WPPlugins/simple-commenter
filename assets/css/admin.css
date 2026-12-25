@@ -247,9 +247,14 @@
 /* comment card (dashboard twin) */
 .sc-comment { position: relative; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--sc-ring), var(--sc-shadow); padding: 14px 20px 20px; background: var(--sc-surface); color: var(--sc-g900); font-size: 16px; line-height: 1.6; transition: box-shadow .15s; }
 .sc-comment:hover { box-shadow: inset 0 0 0 1px var(--sc-ring), 0 8px 24px -8px rgba(0,0,0,.12); }
-.sc-teamonly { display: flex; align-items: center; gap: 6px; margin: -8px -8px 10px; padding: 4px 10px; border-radius: 8px; background: #EBF5FC; color: #0F609B; font-size: 12px; }
-.sc-comment-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.sc-comment-body { flex: 1; min-width: 0; min-height: 26px; }
+/* Team only: a thin blue line on the card's top edge, its words in the card's own margin on hover or tap */
+.sc-teamline { position: absolute; top: 0; left: 0; right: 0; height: 14px; overflow: hidden; border-radius: 16px 16px 0 0; outline: 0; }
+.sc-teamline span { display: flex; align-items: center; gap: 4px; height: 4px; padding: 0 20px; background: #62B0E8; color: transparent; font-size: 11px; font-weight: 500; line-height: 1; transition: height .2s, background .2s, color .2s; }
+.sc-teamline:hover span, .sc-teamline:focus span { height: 14px; background: #EBF5FC; color: #0F609B; }
+/* The text runs around the ⋯ button instead of stopping short of it */
+.sc-comment-head { display: flow-root; min-height: 26px; }
+.sc-comment-tools { float: right; display: flex; align-items: flex-start; gap: 8px; margin-left: 8px; }
+.sc-panel-title { padding: 5px 10px 6px; font-size: 12px; color: var(--sc-g500); }
 .sc-comment-title { font-size: 15px; font-weight: 500; line-height: 1.4; margin-bottom: 2px; }
 .sc-comment-text { font-size: 16px; line-height: 1.6; color: var(--sc-g900); word-wrap: break-word; }
 .sc-comment-text strong { font-weight: 600; }
@@ -261,8 +266,6 @@
 .sc-comment-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
 .sc-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; background: #FFEEEE; color: #D64545; border: 0; border-radius: 9999px; font-size: 12px; font-weight: 500; line-height: 1.4; cursor: pointer; font-family: inherit; }
 .sc-tag:hover { text-decoration: line-through; }
-.sc-adder { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid var(--sc-g200); border-radius: 9999px; background: var(--sc-g50); color: var(--sc-g600); font-size: 12px; line-height: 1.25em; white-space: nowrap; cursor: pointer; font-family: inherit; }
-.sc-adder:hover { background: var(--sc-g100); }
 .sc-newtag { display: flex; gap: 6px; padding: 6px 6px 4px; border-top: 1px solid var(--sc-ring-soft); margin-top: 4px; }
 .sc-newtag input { flex: 1; min-width: 0; height: 30px !important; min-height: 30px; border: 0 !important; border-radius: 6px !important; background: var(--sc-g50) !important; box-shadow: inset 0 0 0 1px var(--sc-ring) !important; padding: 0 8px !important; font-size: 12px !important; font-family: var(--sc-mono); margin: 0 !important; }
 .sc-newtag button { border: 0; border-radius: 6px; background: var(--sc-g900); color: var(--sc-g50); font-family: inherit; font-size: 12px; padding: 0 10px; cursor: pointer; }

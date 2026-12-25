@@ -237,16 +237,6 @@ class Simco_API {
     }
 
     /**
-     * Get login link for auto-login to dashboard
-     *
-     * @return array Login link data
-     * @deprecated Use get_wp_login_link() for properly scoped access
-     */
-    public function get_login_link() {
-        return $this->request('/external/login-link', 'GET');
-    }
-
-    /**
      * Get WordPress user login link for dashboard access
      *
      * Role mapping:
@@ -640,6 +630,7 @@ class Simco_API {
      * @param string $status Optional status filter (comma-separated)
      * @param int $limit Max comments to return
      * @param int $offset Pagination offset
+     * @param array $filters Any of search, tags, priority, slug, archived (bool), audience ("client")
      * @return array Comments data
      */
     public function get_comments($domain_id, $status = '', $limit = 50, $offset = 0, $filters = array()) {
@@ -651,7 +642,7 @@ class Simco_API {
             // Element data feeds the dev brief facts row (selector)
             'include' => 'element,metadata_full',
         );
-        foreach (array('search', 'tags', 'priority', 'slug') as $key) {
+        foreach (array('search', 'tags', 'priority', 'slug', 'audience') as $key) {
             if (!empty($filters[$key])) {
                 $params[$key] = $filters[$key];
             }
